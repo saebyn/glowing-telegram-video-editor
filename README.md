@@ -161,7 +161,8 @@ The page has five typed `slots`: `toolbar`, `clipPool`, `preview`, `inspector`, 
 toggle. The default `SequencePreview` presents the current edit using the
 supplied HLS playback renditions, without requiring a successful `CutList`
 compile. Supply a direct, finite, seekable HLS media playlist aligned to source
-elapsed time; multivariant playlists are outside the target host contract.
+elapsed time. Sequence Preview rejects multivariant playlists without
+requesting their variants.
 Playlist and segment requests must be accessible to the browser
 (including CORS for cross-origin media), and the browser must support decoding
 the rendition codecs through WebCodecs. Forward playback includes sound;

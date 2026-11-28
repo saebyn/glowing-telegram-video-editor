@@ -58,7 +58,7 @@ export const PlayingReverse: Story = {
 
 const muxSource: SequenceSource = {
   s3Location: "s3://example/mux",
-  previewHlsUrl: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+  previewHlsUrl: "https://test-streams.mux.dev/x36xhzz/url_6/193039199_mp4_h264_aac_hq_7.m3u8",
   mediaKind: "audio-video",
 };
 
@@ -187,7 +187,7 @@ export const PublicHlsSmoke: Story = {
     docs: {
       description: {
         story:
-          "Play three placements from different parts of the same source. Scrub the read-only timeline to see the opening fade (0–1s), dissolve (3–5s), hard cut (8s), and closing fade (11–12s). In Controls, edit Media to try your own sequence, clips, or source URLs. The default Mux sample depends on the network; automated timing tests use a local fixture.",
+          "Play three placements from different parts of the same source. Scrub the read-only timeline to see the opening fade (0–1s), dissolve (3–5s), hard cut (8s), and closing fade (11–12s). In Controls, edit Media to try your own sequence, clips, or direct HLS media playlist URLs. The default Mux sample depends on the network; automated timing tests use a local fixture.",
       },
     },
   },

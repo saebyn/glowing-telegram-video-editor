@@ -187,24 +187,46 @@ test("a visible cut interrupts a dissolve, but the user can seek past it", async
   await expect(preview).not.toContainText("Undefined transition");
 });
 
-test("the Preview plays the smaller variant of a multivariant rendition", async ({ page }) => {
-  await page.route("**/markers.m3u8", async (route) => {
-    const url = new URL("./variants.m3u8", route.request().url()).href;
-    await route.fulfill({ response: await route.fetch({ url }) });
+const multivariantPlaylists = {
+  "variant streams": [
+    '  #EXT-X-STREAM-INF:BANDWIDTH=220000,CODECS="avc1.64000a,mp4a.40.2",RESOLUTION=64x36',
+    "markers.m3u8?variant",
+    '  #EXT-X-STREAM-INF:BANDWIDTH=80000,CODECS="avc1.64000a",RESOLUTION=64x36',
+    "picture-only.m3u8?variant",
+  ],
+  "I-frame streams only": [
+    '#EXT-X-I-FRAME-STREAM-INF:BANDWIDTH=80000,CODECS="avc1.64000a",URI="picture-only.m3u8?variant"',
+  ],
+};
+
+for (const [name, tags] of Object.entries(multivariantPlaylists)) {
+  test(`the Preview rejects a multivariant playlist with ${name} without following variants`, async ({
+    page,
+  }) => {
+    let playlistRequests = 0;
+    const variantRequests: string[] = [];
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (url.searchParams.has("variant")) variantRequests.push(url.pathname);
+    });
+    await page.route("**/markers.m3u8", (route) => {
+      playlistRequests += 1;
+      return route.fulfill({
+        contentType: "application/vnd.apple.mpegurl",
+        body: ["#EXTM3U", ...tags, ""].join("\r\n"),
+      });
+    });
+    await page.goto(story);
+    const preview = page.getByRole("region", { name: "Preview", exact: true });
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await expect(preview).toContainText(
+      "No media · Sequence Preview requires a direct HLS media playlist, not a multivariant playlist.",
+    );
+    await expect(preview).toContainText("Paused · Sequence frame 0 of 28");
+    expect(playlistRequests).toBe(1);
+    expect(variantRequests).toEqual([]);
   });
-  await page.route("**/small.m3u8", async (route) => {
-    const url = new URL("./markers.m3u8", route.request().url()).href;
-    await route.fulfill({ response: await route.fetch({ url }) });
-  });
-  await page.goto(story);
-  const preview = page.getByRole("region", { name: "Preview", exact: true });
-  // The large variant is white. The smaller variant carries the grayscale markers.
-  await expect
-    .poll(() => marker(preview.getByRole("img", { name: "Sequence picture" })))
-    .toBeCloseTo(17, -1);
-  await page.getByRole("button", { name: "Play", exact: true }).click();
-  await expect(preview).toContainText("Paused · Sequence frame 28 of 28");
-});
+}
 
 test("forward playback requests the incoming rendition before reaching the dissolve", async ({
   page,

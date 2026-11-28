@@ -8,42 +8,10 @@ export const previewHeight = 270;
 // room for the neighboring windows on both sides, including lookahead.
 const decodedWindowLimit = 6;
 
-async function selectPreviewVideo(input: Input) {
-  const tracks = await input.getVideoTracks();
-  if (tracks.length < 2) return tracks[0];
-  const variants = await Promise.all(
-    tracks.map(async (track) => {
-      try {
-        if (await track.hasOnlyKeyPackets()) return null;
-        const [width, height] = await Promise.all([
-          track.getDisplayWidth(),
-          track.getDisplayHeight(),
-        ]);
-        return {
-          track,
-          pixels: width * height,
-          fits: width <= previewWidth && height <= previewHeight,
-        };
-      } catch {
-        // Some masters advertise variants whose metadata cannot be read.
-        return null;
-      }
-    }),
-  );
-  const ranked = variants
-    .filter((variant) => variant !== null)
-    .sort((a, b) =>
-      a.fits === b.fits
-        ? a.fits
-          ? b.pixels - a.pixels
-          : a.pixels - b.pixels
-        : Number(b.fits) - Number(a.fits),
-    );
-  for (const { track } of ranked) {
-    if (await track.canDecode().catch(() => false)) return track;
+class MultivariantPlaylistError extends Error {
+  constructor() {
+    super("Sequence Preview requires a direct HLS media playlist, not a multivariant playlist.");
   }
-  // Preserve the useful codec error if none of the candidates can be decoded.
-  return ranked[0]?.track ?? input.getPrimaryVideoTrack();
 }
 
 function cachedWindows<T>(read: (start: number, end: number) => Promise<T>) {
@@ -59,20 +27,9 @@ function cachedWindows<T>(read: (start: number, end: number) => Promise<T>) {
   };
 }
 
-async function open(
-  input: Input,
-  { CanvasSink, AudioBufferSink, desc, prefer }: typeof import("mediabunny"),
-) {
-  const video = await selectPreviewVideo(input);
-  // Rank audio within the chosen variant. getPrimaryPairableAudioTrack also
-  // ranks unrelated video variants, which may themselves be unavailable.
-  const [audio] = await input.getAudioTracks({
-    filter: (track) => !video || video.canBePairedWith(track),
-    sortBy: async (track) => [
-      prefer((await track.getDisposition()).default),
-      desc(await track.getBitrate()),
-    ],
-  });
+async function open(input: Input, { CanvasSink, AudioBufferSink }: typeof import("mediabunny")) {
+  const video = await input.getPrimaryVideoTrack();
+  const audio = await input.getPrimaryAudioTrack();
   if (!video && !audio) throw new Error("The rendition contains no picture or sound.");
   if ((await video?.isLive()) || (await audio?.isLive())) {
     throw new Error("Sequence Preview requires seekable, finite HLS.");
@@ -183,10 +140,30 @@ export function createPreviewRendition(url: string) {
   let disposed = false;
   const ready = import("mediabunny").then((library) => {
     if (disposed) throw new Error("Preview was closed.");
+    const playlistUrl = new URL(url, document.baseURI);
     input = new library.Input({
-      source: new library.UrlSource(new URL(url, document.baseURI), {
-        getRetryDelay: (attempt) => (attempt < 2 ? 0.15 : null),
+      source: new library.UrlSource(playlistUrl, {
+        getRetryDelay: (attempt, error) =>
+          attempt < 2 && !(error instanceof MultivariantPlaylistError) ? 0.15 : null,
         maxCacheSize: 8 * 1024 * 1024,
+        fetchFn: async (resource, init) => {
+          if (String(resource) !== playlistUrl.href) return fetch(resource, init);
+          // Inspect the whole playlist before Mediabunny can follow a variant URI.
+          // Segment requests still use Mediabunny's normal range handling.
+          const headers = new Headers(init?.headers);
+          headers.delete("Range");
+          const response = await fetch(resource, { ...init, headers });
+          if (
+            response.ok &&
+            /^[^\S\r\n]*#EXT-X-(?:STREAM-INF|I-FRAME-STREAM-INF|MEDIA):/m.test(
+              await response.clone().text(),
+            )
+          ) {
+            void response.body?.cancel().catch(() => {});
+            throw new MultivariantPlaylistError();
+          }
+          return response;
+        },
       }),
       formats: library.HLS_FORMATS,
       formatOptions: { hls: { offsetTimestampsByDateTime: false } },

@@ -80,9 +80,8 @@ read-only timeline to compare the opening fade (0–1s), dissolve (3–5s),
 hard cut (8s), and closing fade (11–12s). In **Controls → Media**, you can replace
 the sequence, clips, or `sources.<sourceId>.previewHlsUrl` (keep the trim and
 duration within the new source). A finite MPEG-TS playlist and its segments
-must be accessible from the Storybook origin. The Mux story is a manual,
-network-dependent smoke check, not a timing assertion or a commitment to
-multivariant playlist support for the target host.
+must be accessible from the Storybook origin. The Mux story uses a direct
+media playlist and is a manual, network-dependent smoke check.
 
 ## Source layout
 

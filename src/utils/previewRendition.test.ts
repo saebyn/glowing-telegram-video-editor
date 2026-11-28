@@ -18,24 +18,20 @@ beforeEach(() => {
 vi.mock("mediabunny", async (original) => ({
   ...(await original<typeof import("mediabunny")>()),
   Input: class {
-    async getVideoTracks() {
-      return [
-        {
-          isLive: async () => false,
-          getFirstTimestamp: async () => 5,
-          canDecode: async () => true,
-        },
-      ];
+    async getPrimaryVideoTrack() {
+      return {
+        isLive: async () => false,
+        getFirstTimestamp: async () => 5,
+        canDecode: async () => true,
+      };
     }
 
-    async getAudioTracks() {
-      return [
-        {
-          isLive: async () => false,
-          canDecode: async () => true,
-          computeDuration,
-        },
-      ];
+    async getPrimaryAudioTrack() {
+      return {
+        isLive: async () => false,
+        canDecode: async () => true,
+        computeDuration,
+      };
     }
 
     dispose() {}

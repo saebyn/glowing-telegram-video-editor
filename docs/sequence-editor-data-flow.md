@@ -121,5 +121,5 @@ can still wait behind obsolete reads.
 
 The target host supplies a direct HLS media playlist for each playback
 rendition. A [multivariant playlist](../GLOSSARY.md#language) lists alternative
-streams rather than media segments; choosing among those streams is outside
-the [Preview contract](sequence-editor-design.md#sequence-preview-target).
+streams rather than media segments. The reader rejects it before requesting
+any of those streams; see the [Preview contract](sequence-editor-design.md#sequence-preview-target).

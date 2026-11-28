@@ -148,7 +148,7 @@ export type SequenceSource = CutListSource & {
     | {
         /** When omitted, the editor treats the media kind as unknown. */
         mediaKind?: Exclude<MediaKind, "audio-only">;
-        /** Playback rendition with the same time zero and elapsed times as the render source. */
+        /** Direct HLS media playlist with the same time zero and elapsed times as the render source. */
         previewHlsUrl: string;
       }
   );

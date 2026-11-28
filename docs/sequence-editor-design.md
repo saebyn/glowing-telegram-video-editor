@@ -501,8 +501,8 @@ contributions, not the downstream render's pixels or audio samples.
   compositing, and audio scheduling are separate from resolving the edit.
 - **Playback renditions.** The target host supplies a direct, finite, seekable
   HLS media playlist with MPEG-TS segments covering the whole source, including
-  material outside current trims. Multivariant playlists are not required
-  inputs for Sequence Preview. Normalize media timestamps to
+  material outside current trims. Sequence Preview rejects multivariant
+  playlists without following variant URLs. Normalize media timestamps to
   source elapsed time; playlist and container timestamps need not start
   at zero. The browser must be able to fetch the playlist and referenced
   resources. Never derive a playback URL from `s3Location`.
