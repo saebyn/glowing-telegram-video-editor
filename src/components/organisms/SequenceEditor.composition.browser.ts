@@ -133,16 +133,6 @@ test("retained Inspector Apply cannot recreate a removed transition", async ({ p
   expect(await emissions()).toEqual(removed);
 });
 
-test("Storybook lists both composition examples separately from the default workflows", async ({
-  request,
-}) => {
-  const response = await request.get("/index.json");
-  expect(response.ok()).toBe(true);
-  const { entries } = await response.json();
-  expect(entries[pageStory]).toMatchObject({ type: "story", name: "Replace page slots" });
-  expect(entries[hookStory]).toMatchObject({ type: "story", name: "Assemble with the hook" });
-});
-
 test("replacement slots share a playhead and edits are immediately undoable", async ({ page }) => {
   const emissions = await recordEditorEmissions(page);
   await page.goto(`/iframe.html?id=${pageStory}&viewMode=story`);

@@ -187,37 +187,6 @@ test("a visible cut interrupts a dissolve, but the user can seek past it", async
   await expect(preview).not.toContainText("Undefined transition");
 });
 
-test("the standalone HLS story uses the media supplied through Storybook args", async ({
-  page,
-}) => {
-  await page.route("https://test-streams.mux.dev/**", (route) => route.abort());
-  await page.goto(
-    "/iframe.html?id=molecules-sequencepreview--public-hls-smoke&viewMode=story&args=media.sequence.tracks[0].placements[2].sourceOutOffsetFrames:-60",
-  );
-  await expect(page.getByText("Paused · Sequence frame 0 of 660", { exact: true })).toBeVisible();
-});
-
-test("the public HLS story shows and scrubs a three-placement edit with transitions", async ({
-  page,
-}) => {
-  // This checks the story's timeline and transport. Media playback is checked
-  // separately with local HLS fixtures, so Mux availability is not required.
-  await page.route("https://test-streams.mux.dev/**", (route) => route.abort());
-  await page.goto("/iframe.html?id=molecules-sequencepreview--public-hls-smoke&viewMode=story");
-  const timeline = page.getByRole("region", { name: "Sequence timeline" });
-  await expect(timeline.getByRole("button", { name: /^Opening\b/ })).toBeVisible();
-  await expect(timeline.getByRole("button", { name: /^Middle\b/ })).toBeVisible();
-  await expect(timeline.getByRole("button", { name: /^Closing\b/ })).toBeVisible();
-  await expect(timeline.getByRole("button", { name: "Select entry fade: Opening" })).toBeVisible();
-  await expect(timeline.getByRole("button", { name: "Select dissolve: Middle" })).toBeVisible();
-  await expect(timeline.getByRole("button", { name: "Select reveal fade: Closing" })).toBeVisible();
-  const ruler = timeline.locator(".timeline-editor-time-area-interact");
-  const bounds = (await ruler.boundingBox())!;
-  // The dissolve is centered at four seconds in the twelve-second story.
-  await ruler.click({ position: { x: bounds.width / 3, y: bounds.height / 2 } });
-  await expect(page.getByText("Paused · Sequence frame 240 of 720")).toBeVisible();
-});
-
 test("the Preview plays the smaller variant of a multivariant rendition", async ({ page }) => {
   await page.route("**/markers.m3u8", async (route) => {
     const url = new URL("./variants.m3u8", route.request().url()).href;

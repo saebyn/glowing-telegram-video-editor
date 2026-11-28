@@ -14,7 +14,7 @@ npm ci
 | Run unit tests without Chromium | `npm test` (add `-- --run` to run once) |
 | Run the Storybook Vitest project | `npm run test:storybook` |
 | Run both Vitest projects once | `npx vitest run` |
-| Run browser tests against Storybook | `npm run test:browser` |
+| Run standalone Playwright tests | `npm run test:browser` |
 | Open the Vitest UI (uses the URL printed on startup) | `npm run test:ui` |
 | Lint with Oxlint | `npm run lint` |
 | Apply Oxlint fixes | `npm run lint:fix` |
@@ -43,8 +43,11 @@ Storybook on port 6007. The `SequenceEditorPage` workflow stories use local
 fixtures and make no media service requests.
 
 Prefer Storybook args and Controls for fixture state and Actions for callback payloads.
-Use story `play` functions for interactions they can exercise faithfully; keep real
-browser-pointer tests for native gestures such as dragging a clip from the pool.
+Use story `play` functions for interactions they can exercise faithfully. Use the
+standalone Playwright suite for behavior that needs a real browser, such as native
+drag and drop, resize and scroll behavior, focus, and playback with local media.
+Storybook hosts the fixtures; its catalog, Controls, Actions, and sample content
+are one-off manual spot checks when the examples change.
 
 ### Manual sequence Preview checks
 
@@ -69,7 +72,7 @@ read-only timeline to compare the opening fade (0–1s), dissolve (3–5s),
 hard cut (8s), and closing fade (11–12s). In **Controls → Media**, you can replace
 the sequence, clips, or `sources.<sourceId>.previewHlsUrl` (keep the trim and
 duration within the new source). A finite MPEG-TS playlist and its segments
-must be accessible from the Storybook origin. The Mux story is a
+must be accessible from the Storybook origin. The Mux story is a manual,
 network-dependent smoke check, not a timing assertion or a commitment to
 multivariant playlist support for the target host.
 
