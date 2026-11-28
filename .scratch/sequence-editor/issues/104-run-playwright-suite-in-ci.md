@@ -10,7 +10,7 @@ An earlier version of the [test workflow](../../../.github/workflows/test.yml)
 installed Chromium but ran only Vitest and the packed CSS check. Standalone
 Playwright failures covering native gestures and Preview audio went undetected
 in CI. During review, the
-[right-edge pool-drop case](../../../src/components/organisms/SequenceEditor.drop.browser.ts#L252)
+[right-edge pool-drop case](../../../tests/browser/editing/pool-drop.browser.ts)
 expected sequence frame 270 but received 273 both in the full run and in
 isolation on Chromium 158. It is not yet established whether the drift is in
 the test setup or the product.

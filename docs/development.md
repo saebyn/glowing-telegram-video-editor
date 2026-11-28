@@ -26,9 +26,9 @@ npm ci
 | Start Storybook at [localhost:6006](http://localhost:6006) | `npm run storybook` |
 | Build static Storybook | `npm run build-storybook` |
 
-[Test CI](../.github/workflows/test.yml) runs lint, formatting checks, and the
-library build on pushes and pull requests to `main`. On non-draft pull requests,
-it runs unit tests before installing Chromium and running the standalone
+[Test CI](../.github/workflows/test.yml) runs lint, formatting and type checks,
+and the library build on pushes and pull requests to `main`. On non-draft pull
+requests, it runs unit tests before installing Chromium and running the standalone
 Playwright suite. It runs the Storybook suite on those pull requests and on
 pushes to `main`. Marking a draft ready for review triggers the tests.
 [Chromatic](../.github/workflows/chromatic.yml) checks Storybook on pushes.
@@ -43,11 +43,19 @@ Storybook on port 6007. The `SequenceEditorPage` workflow stories use local
 fixtures and make no media service requests.
 
 Prefer Storybook args and Controls for fixture state and Actions for callback payloads.
-Use story `play` functions for interactions they can exercise faithfully. Use the
-standalone Playwright suite for behavior that needs a real browser, such as native
-drag and drop, resize and scroll behavior, focus, and playback with local media.
-Storybook hosts the fixtures; its catalog, Controls, Actions, and sample content
-are one-off manual spot checks when the examples change.
+Use unit tests for editing rules and story `play` functions for interactions they
+can exercise faithfully. Use standalone Playwright for native drag and drop,
+resize and scroll behavior, focus, and playback with local media.
+Browser specs live under [`tests/browser/`](../tests/browser), grouped by behavior.
+They share `harness.ts` and open Storybook's preview iframe directly. Test-only
+stories used by those specs live in `tests/browser/fixtures/`; stories written
+solely for the Storybook test runner live in `tests/storybook/`. For a focused
+run, use `npm run test:browser -- tests/browser/media`.
+
+Storybook serves the [generated HLS fixtures](../.storybook/fixtures/preview-fixtures)
+at `/preview-fixtures/` in both dev and static builds. Library builds don't copy
+them. Storybook's catalog, Controls, Actions, and sample content are manual spot
+checks when the examples change.
 
 ### Manual sequence Preview checks
 
@@ -78,7 +86,7 @@ multivariant playlist support for the target host.
 
 ## Source layout
 
-[`src/index.ts`](../src/index.ts) is the public entry point. [`src/components/`](../src/components) is organized into atoms, molecules, organisms, and pages; stories live alongside components. Shared types are in [`src/types.ts`](../src/types.ts), React providers in [`src/context/`](../src/context), and utility functions in [`src/utils/`](../src/utils). The local harness, [`src/app.tsx`](../src/app.tsx), renders `VideoSelectionPage` with [`src/data.json`](../src/data.json).
+[`src/index.ts`](../src/index.ts) is the public entry point. [`src/components/`](../src/components) is organized into atoms, molecules, organisms, and pages; component stories and unit tests live alongside the code they cover. Shared types are in [`src/types.ts`](../src/types.ts), React providers in [`src/context/`](../src/context), and utility functions in [`src/utils/`](../src/utils). The local harness, [`src/app.tsx`](../src/app.tsx), renders `VideoSelectionPage` with [`src/data.json`](../src/data.json).
 
 Atoms are individual controls or leaf widgets, such as a button or playhead
 grip. Molecules group controls for one task, such as editing a frame value or
@@ -97,6 +105,9 @@ such as the toolbar, inspector, or timeline.
 Keep `dts({ outDir: "dist" })` in [`vite.config.ts`](../vite.config.ts) and `compilerOptions.rootDir: "./src"` in [`tsconfig.json`](../tsconfig.json). The plugin uses `rootDir` to put `index.d.ts` at the root of `dist/`; without it, declarations can land under `dist/src/` and miss the types export. Leave declaration bundling off (`bundleTypes`, called `rollupTypes` in older versions): API Extractor has failed to resolve `@/` aliases here and emitted `export {}`.
 
 To inspect what npm would ship, run `npm run build` followed by `npm pack --dry-run`.
+The package includes library source under `src/` as well as `dist/`. Check that
+neither tree contains stories, tests, or test fixtures, and that the published
+entry points are present.
 
 ## Releases
 

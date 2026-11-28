@@ -3,7 +3,7 @@ import { defineConfig } from "@playwright/test";
 const baseURL = "http://127.0.0.1:6007";
 
 export default defineConfig({
-  testDir: "src",
+  testDir: "./tests/browser",
   testMatch: "**/*.browser.ts",
   use: {
     baseURL,

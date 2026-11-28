@@ -28,6 +28,8 @@ jobs:
       - run: npm ci
       - run: npm run lint:ci
       - run: npm run format:check
+      - name: Type-check standalone tests and story fixtures
+        run: npx tsc --project tests/tsconfig.json --noEmit
       - run: npm run build
 
       - name: Run unit tests

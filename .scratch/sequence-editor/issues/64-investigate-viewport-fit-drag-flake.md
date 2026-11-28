@@ -5,7 +5,7 @@ Resolution: fixed the test's layout race and verified 20 consecutive passes.
 
 ## Proposal
 
-Low priority. The [viewport-fit Playwright test](../../../src/components/organisms/SequenceEditor.layout.browser.ts)
+Low priority. The [viewport-fit Playwright test](../../../tests/browser/timeline/fit-layout.browser.ts)
 occasionally previewed sequence frame 122 instead of 120 during
 [#56 verification](56-remove-unused-legacy-editor-views.md). It also failed
 on the pre-removal baseline; the [final integration run](55-make-timeline-transition-indicators-taller.md)

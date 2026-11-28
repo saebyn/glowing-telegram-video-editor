@@ -13,7 +13,11 @@
     "dist",
     "src",
     "THIRD_PARTY_NOTICES.md",
-    "!dist/preview-fixtures"
+    "!src/fixtures",
+    "!src/**/*.mdx",
+    "!src/**/*.{stories,test,test-d,spec,spec-d}.*",
+    "!src/**/__tests__",
+    "!src/**/test.{ts,tsx}"
   ],
   "module": "dist/glowing-telegram-video-editor.js",
   "exports": {
@@ -37,12 +41,12 @@
     "test:storybook": "vitest run --project storybook",
     "test:browser": "playwright test",
     "test:ui": "vitest --ui",
-    "lint": "oxlint -c .oxlintrc.json src/",
-    "lint:fix": "oxlint -c .oxlintrc.json --fix src/",
-    "lint:ci": "oxlint -c .oxlintrc.json --format github src/",
-    "format": "oxfmt src/",
-    "format:check": "oxfmt --check src/",
-    "typecheck": "tsc --project tsconfig.json --noEmit",
+    "lint": "oxlint -c .oxlintrc.json src/ tests/",
+    "lint:fix": "oxlint -c .oxlintrc.json --fix src/ tests/",
+    "lint:ci": "oxlint -c .oxlintrc.json --format github src/ tests/",
+    "format": "oxfmt src/ tests/",
+    "format:check": "oxfmt --check src/ tests/",
+    "typecheck": "tsc --project tsconfig.json --noEmit && tsc --project tests/tsconfig.json --noEmit",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build"
   },

@@ -17,6 +17,13 @@ export default defineConfig({
     {
       ...dts({
         outDir: "dist",
+        exclude: [
+          "node_modules/**",
+          "src/fixtures/**",
+          "src/**/*.{stories,test,test-d,spec,spec-d}.*",
+          "src/**/__tests__/**",
+          "src/**/test.{ts,tsx}",
+        ],
       }),
       // Storybook loads this config too, but only the library needs declarations.
       apply: ({ build }, { command }) => command === "build" && Boolean(build?.lib),
