@@ -285,6 +285,7 @@ function SequenceTimelineWidget({
 }: SequenceTimelineProps) {
   const surface = useRef<HTMLDivElement>(null);
   const timeline = useRef<TimelineState>(null);
+  const syncedWidth = useRef(0);
   const keyboardPlayhead = useRef<HTMLDivElement>(null);
   const drag = useRef<PlacementDrag | null>(null);
   const moved = useRef(false);
@@ -430,7 +431,20 @@ function SequenceTimelineWidget({
 
   useLayoutEffect(() => {
     if (!width) return;
-    timeline.current?.setScrollLeft(widgetScroll);
+    if (syncedWidth.current === 0 || syncedWidth.current === width) {
+      // The first layout has no previous scroll position to clamp.
+      timeline.current?.setScrollLeft(widgetScroll);
+      syncedWidth.current = width;
+      return;
+    }
+
+    // Let Keplar's grid clamp its old scroll position before writing the
+    // offset for the new width. Doing both in one commit can loop.
+    const frame = requestAnimationFrame(() => {
+      timeline.current?.setScrollLeft(widgetScroll);
+      syncedWidth.current = width;
+    });
+    return () => cancelAnimationFrame(frame);
   }, [widgetOriginTick, widgetScroll, scaleWidth, width]);
 
   useLayoutEffect(() => {
@@ -1004,7 +1018,15 @@ function SequenceTimelineWidget({
           tabIndex={pasteDrop ? -1 : undefined}
           onScrollCapture={(event) => {
             const grid = event.target;
-            if (!width || !(grid instanceof HTMLElement) || !grid.matches(EDIT_GRID)) return;
+            // A scroll from clamping during resize is not user navigation.
+            if (
+              !width ||
+              !(grid instanceof HTMLElement) ||
+              !grid.matches(EDIT_GRID) ||
+              syncedWidth.current !== width ||
+              event.currentTarget.clientWidth !== width
+            )
+              return;
             // Tab can scroll Keplar's grid natively. Adopt only the movement
             // beyond our requested scroll, not our own rounded scroll writes.
             const delta = grid.scrollLeft - widgetScroll;

@@ -111,6 +111,17 @@ test("a narrow viewport stacks panes and preserves the widths set with the keybo
   expect(player.width).toBeCloseTo(pool.width, 0);
   expect(fields.width).toBeCloseTo(pool.width, 0);
 
+  const timeline = page.getByRole("region", { name: "Sequence timeline" });
+  const ruler = timeline.locator(".timeline-editor-time-area-interact");
+  const rail = await box(ruler);
+  // Resizing the viewport must not pan away from the 360-frame rough cut.
+  // The second placement starts at frame 240, two thirds across the ruler.
+  const closing = timeline.getByRole("button", { name: "Harbor", exact: true }).last();
+  const expectedLeft = rail.x + (rail.width * 2) / 3;
+  await expect.poll(async () => Math.abs((await box(closing)).x - expectedLeft)).toBeLessThan(2);
+  await ruler.click({ position: { x: rail.width / 2, y: rail.height * 0.75 } });
+  await expect(page.getByLabel("Sequence playhead position")).toHaveText("Sequence frame 180");
+
   await page.setViewportSize({ width: 1280, height: 1000 });
   await expect(inspectorSeparator).toBeVisible();
   expect((await box(preview)).width).toBeCloseTo(resizedPreview, 0);
