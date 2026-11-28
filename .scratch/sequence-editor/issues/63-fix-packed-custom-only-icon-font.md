@@ -5,9 +5,9 @@ Resolution: Both stylesheet exports reference one shipped Material Symbols font;
 
 ## Proposal
 
-The [bundle audit](60-profile-dependency-bundle-costs.md) found that a
-consumer can import `custom-only.css` from the npm tarball, but its relative
-Material Symbols font URL does not resolve in the consumer build. This
+The [bundle audit](61-isolate-the-compiler-package-entry.md#bundle-audit-results)
+found that a consumer can import `custom-only.css` from the npm tarball, but its
+relative Material Symbols font URL does not resolve in the consumer build. This
 breaks the [documented icon font support](../../../README.md#importing-styles)
 for hosts that use their own Tailwind.
 
@@ -26,10 +26,9 @@ for hosts that use their own Tailwind.
 
 ## Comments
 
-- Prioritize this as a published-package regression. Start with the packed
-  `custom-only.css` consumer from the [bundle audit](../../../scripts/bundle-audit/README.md).
-  A successful consumer build alone is not enough; the browser must actually
-  load the shipped font and render the icon.
+- Prioritize this as a published-package regression. A successful consumer
+  build alone is not enough; the browser must actually load the shipped font
+  and render the icon.
 - **Red:** Packed baseline `1462196` with `npm pack --ignore-scripts` and ran the
   new browser check against that tarball before changing the build. Vite could
   not resolve `../node_modules/material-symbols/material-symbols-outlined.woff2`.
