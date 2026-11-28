@@ -2,8 +2,8 @@
 
 Status: needs-triage
 Review priority: P2
-Related: [44 — Compose and export the editor](44-compose-and-export-the-sequence-editor-page.md),
-[61 — Isolate the compiler package entry](61-isolate-the-compiler-package-entry.md)
+Related: [Library build and package](../../../docs/development.md#library-build-and-package),
+[61 — Isolate the compiler package entry](https://github.com/saebyn/glowing-telegram-video-editor/blob/73061f9df5e2e2b3cdc1716efa74c726b8724218/.scratch/sequence-editor/issues/61-isolate-the-compiler-package-entry.md)
 
 ## Problem
 

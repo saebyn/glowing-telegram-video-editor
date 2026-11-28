@@ -4,10 +4,9 @@ Status: needs-info
 
 ## Proposal
 
-Audio-only sources are valid editor inputs without `previewHlsUrl` under
-[ticket 47](47-separate-render-and-preview-source-inputs.md). Decide how a host
-supplies playable audio and what the default Preview does with it. Coordinate
-with [video preview playback](49-design-hls-playback-for-sequence-preview.md).
+Audio-only sources are valid editor inputs without `previewHlsUrl`. Decide
+how a host supplies playable audio and what the default Preview does with it.
+Coordinate with the existing HLS video Preview described below.
 
 ## Decisions needed
 

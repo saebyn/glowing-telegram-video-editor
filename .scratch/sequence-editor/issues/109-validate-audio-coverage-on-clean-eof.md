@@ -2,7 +2,7 @@
 
 Status: needs-triage
 Review priority: P3
-Related: [94 — Keep decodable Preview audio before an HLS failure](94-keep-decodable-audio-before-hls-failure.md)
+Related: [94 — Keep decodable Preview audio before an HLS failure](https://github.com/saebyn/glowing-telegram-video-editor/blob/73061f9df5e2e2b3cdc1716efa74c726b8724218/.scratch/sequence-editor/issues/94-keep-decodable-audio-before-hls-failure.md)
 
 ## Problem
 

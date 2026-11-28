@@ -2,8 +2,8 @@
 
 Status: needs-triage
 Review priority: P2
-Related: [45 — Prove both composition paths](45-prove-both-sequence-editor-composition-paths.md),
-[49 — Sequence Preview HLS playback](49-design-hls-playback-for-sequence-preview.md)
+Related: [Composition interfaces](../../../docs/sequence-editor-design.md#composition-interfaces),
+[Sequence Preview behavior](../../../docs/sequence-editor-design.md#sequence-preview-target)
 
 ## Problem
 

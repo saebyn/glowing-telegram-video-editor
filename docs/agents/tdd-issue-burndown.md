@@ -12,10 +12,11 @@ editor prompt is preserved at the end.
 
 ```text
 Implement the ready tickets for <feature> on the current branch using TDD.
-Read AGENTS.md, GLOSSARY.md, <relevant design docs>, and the PRD and tickets
-under .scratch/<feature>/. Treat the tickets as the feature scope and the
-project's documented responsibilities as the outer boundary. If a ticket
-appears to cross that boundary, flag the conflict before expanding the work.
+Read AGENTS.md, GLOSSARY.md, <relevant design docs>, and the tickets and any
+active PRD under .scratch/<feature>/. Treat the tickets as the feature scope
+and the project's documented responsibilities as the outer boundary. If a
+ticket appears to cross that boundary, flag the conflict before expanding
+the work.
 Confirm the batch if additional tickets become ready during the run.
 
 Skip resolved tickets. Start with the first unblocked ready ticket in the

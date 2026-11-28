@@ -1,26 +1,20 @@
-# 104 — Run the standalone Playwright suite in CI
+# 104 — Verify the standalone Playwright suite in CI
 
 Status: needs-triage
 Review priority: P3
-Related: [64 — Investigate viewport-fit drag flake](64-investigate-viewport-fit-drag-flake.md)
 
-## Problem
+## Current state
 
-An earlier version of the [test workflow](../../../.github/workflows/test.yml)
-installed Chromium but ran only Vitest and the packed CSS check. Standalone
-Playwright failures covering native gestures and Preview audio went undetected
-in CI. During review, the
+The [test workflow](../../../.github/workflows/test.yml) runs Vitest unit tests,
+installs Chromium, and runs `npm run test:browser` with a 15-minute timeout on
+non-draft pull requests targeting `main` (`6901855`). The
 [right-edge pool-drop case](../../../tests/browser/editing/pool-drop.browser.ts)
-expected sequence frame 270 but received 273 both in the full run and in
-isolation on Chromium 158. It is not yet established whether the drift is in
-the test setup or the product.
+now waits for the drag preview to clear before measuring the panned viewport
+(`056663e`); the final preview and committed drop still assert frame 270.
 
 ## Acceptance criteria
 
-- Investigate and stabilize the right-edge case without relaxing the
-  requirement that the preview and committed drop match the intended
-  sequence frame after autoscroll.
-- Run `npm run test:browser` in CI for changes targeting `main`, with
-  Chromium installed, a bounded runtime, and useful failure output.
-- Verify the workflow keeps Vitest and the packed CSS check and that a
-  standalone browser regression makes the browser job fail.
+- Confirm the unit and standalone Playwright steps run on a non-draft pull
+  request targeting `main` and the right-edge case passes on CI Chromium.
+- Confirm a failing standalone browser test fails the CI job and that the
+  workflow log identifies the failing spec and assertion.

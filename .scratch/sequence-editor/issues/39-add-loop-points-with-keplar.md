@@ -1,7 +1,6 @@
 # 39 — Add loop points with Keplar
 
 Status: needs-info
-Depends on: [06](06-control-the-playhead-without-media.md)
 
 ## Proposal
 
@@ -9,8 +8,9 @@ Let editors set and adjust loop in/out points on the sequence timeline
 and enable looping for review, even with Preview disconnected. Evaluate
 Keplar's `LoopZoneOverlay` for the draggable handles and range highlight.
 Keep the range and playback in whole sequence frames; convert to and
-from seconds at the widget interface. Use the editor's existing
-transport clock rather than introducing a second one.
+from seconds at the widget interface. Use the
+[editor's existing transport clock](../../../docs/sequence-editor-design.md#playhead-without-a-media-preview)
+rather than introducing a second one.
 
 ## Acceptance criteria
 

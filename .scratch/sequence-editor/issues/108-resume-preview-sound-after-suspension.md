@@ -2,7 +2,7 @@
 
 Status: needs-triage
 Review priority: P2
-Related: [49 — Sequence Preview HLS playback](49-design-hls-playback-for-sequence-preview.md)
+Related: [Sequence Preview behavior](../../../docs/sequence-editor-design.md#sequence-preview-target)
 
 ## Problem
 

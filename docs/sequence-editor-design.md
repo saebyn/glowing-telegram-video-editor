@@ -358,6 +358,7 @@ an export issue is still eligible. Session-only actions do not enter history.
   close leading or internal gaps, remove tracks, or remove reusable clips
   from the clip pool. If the latest placement end changes, duration follows
   the remaining placements. Delete is unavailable without a placement selection.
+  Close-gap and ripple-delete actions are out of scope.
 - With focus in an editable editor and outside text fields, use Ctrl/⌘+C to
   copy placement selection, Ctrl/⌘+D to duplicate it, or Ctrl/⌘+V to paste the
   copy. Copy snapshots relative sequence positions and track spacing, effective
@@ -405,13 +406,13 @@ an export issue is still eligible. Session-only actions do not enter history.
   placement. On commit, it selects just the owning placement; Undo
   restores the transition without changing that selection. Zero duration is
   not removal. Locked tracks allow inspection, but not transition edits.
-  Timeline placement edges still trim; separate resize grips adjust authored
-  fades and dissolves. A dissolve resize changes both sides about the same cut
-  and clips the displayed window at sequence bounds
-  without limiting the authored duration. Canceling the drag leaves the
-  transition unchanged. Empty edges have no transition grips; creation starts
-  only in Placement Properties. Short or obscured transitions can still be
-  inspected from their owning edges.
+  Trimming a Timeline placement edge keeps the opposite edge fixed. Separate
+  resize grips adjust fades and dissolves without trimming the placement.
+  A dissolve resize changes both sides about the same cut and clips the
+  displayed window at sequence bounds without limiting the authored duration.
+  Canceling the drag leaves the transition unchanged. Empty edges have no
+  transition grips; creation starts only in Placement Properties. Short or
+  obscured transitions can still be inspected from their owning edges.
 - A move intent specifies the IDs of the placements being moved and the
   grabbed placement's destination track and sequence frame. Every placement
   gets the same signed sequence-frame offset and the same shift in track

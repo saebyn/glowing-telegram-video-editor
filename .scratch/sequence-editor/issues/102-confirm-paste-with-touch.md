@@ -2,8 +2,8 @@
 
 Status: needs-triage
 Review priority: P2
-Related: [23 — Duplicate, copy, and paste placements](23-duplicate-copy-and-paste-placements.md),
-[83 — Revalidate retained Split, Reorder, and Paste](83-revalidate-remaining-timeline-actions.md)
+Related: [Placement clipboard behavior](../../../docs/sequence-editor-design.md#selection-and-atomic-moves),
+[83 — Revalidate retained Split, Reorder, and Paste](https://github.com/saebyn/glowing-telegram-video-editor/blob/73061f9df5e2e2b3cdc1716efa74c726b8724218/.scratch/sequence-editor/issues/83-revalidate-remaining-timeline-actions.md)
 
 ## Problem
 

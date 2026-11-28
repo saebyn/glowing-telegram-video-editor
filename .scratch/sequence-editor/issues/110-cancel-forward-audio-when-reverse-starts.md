@@ -2,7 +2,7 @@
 
 Status: needs-triage
 Review priority: P3
-Related: [75 — Cancel queued Preview audio on an endpoint seek](75-cancel-audio-on-seek-to-endpoint.md)
+Related: [75 — Cancel queued Preview audio on an endpoint seek](https://github.com/saebyn/glowing-telegram-video-editor/blob/73061f9df5e2e2b3cdc1716efa74c726b8724218/.scratch/sequence-editor/issues/75-cancel-audio-on-seek-to-endpoint.md)
 
 ## Problem
 

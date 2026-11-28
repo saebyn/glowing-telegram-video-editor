@@ -2,8 +2,8 @@
 
 Status: needs-triage
 Review priority: P2
-Related: [81 — Pan the sequence timeline directly](81-pan-the-sequence-timeline-directly.md),
-[84 — Keep keyboard focus and the viewport aligned](84-keep-keyboard-focus-and-viewport-aligned.md)
+Related: [Timeline navigation](../../../docs/sequence-editor-design.md#sequence-timeline-navigation),
+[84 — Keep keyboard focus and the viewport aligned](https://github.com/saebyn/glowing-telegram-video-editor/blob/73061f9df5e2e2b3cdc1716efa74c726b8724218/.scratch/sequence-editor/issues/84-keep-keyboard-focus-and-viewport-aligned.md)
 
 ## Problem
 

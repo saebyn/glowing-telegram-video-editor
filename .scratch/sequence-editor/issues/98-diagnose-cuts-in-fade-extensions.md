@@ -2,8 +2,8 @@
 
 Status: needs-triage
 Review priority: P2
-Related: [31 — Protect fades during moves and trims](31-protect-fades-during-moves-and-trims.md),
-[72 — Preserve Preview fades across source-continuous splits](72-preserve-preview-fades-across-splits.md)
+Related: [31 — Protect fades during moves and trims](https://github.com/saebyn/glowing-telegram-video-editor/blob/73061f9df5e2e2b3cdc1716efa74c726b8724218/.scratch/sequence-editor/issues/31-protect-fades-during-moves-and-trims.md),
+[72 — Preserve Preview fades across source-continuous splits](https://github.com/saebyn/glowing-telegram-video-editor/blob/73061f9df5e2e2b3cdc1716efa74c726b8724218/.scratch/sequence-editor/issues/72-preserve-preview-fades-across-splits.md)
 
 ## Problem
 

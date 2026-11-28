@@ -2,7 +2,7 @@
 
 Status: needs-triage
 Review priority: P2
-Related: [78 — Report invalid sequence inputs](78-report-invalid-sequence-inputs.md)
+Related: [Current input diagnostics](../../../docs/sequence-editor-design.md#committing-and-observing-edits)
 
 ## Problem
 
@@ -18,12 +18,11 @@ placements with the same ID replaced both with the second placement's clip.
 - A move against the ambiguous sequence emits no edit. Correcting the IDs
   restores editing. Multiple placements of the same clip remain valid
   when their placement IDs are distinct.
-- Follow the invalid-input behavior from #78 and get approval before adding
+- Follow the existing invalid-input behavior and get approval before adding
   to the public diagnostic types.
 
 ## Comments
 
-- This issue still applies to `initialSequence` after
-  [#111](111-own-the-working-sequence-and-history.md). In that interface,
-  open the corrected snapshot with a new key; a same-key rerender does not
-  replace the working sequence.
+- With the [session-owned editor](../../../docs/adr/0002-own-the-working-sequence-in-the-editor.md),
+  open the corrected `initialSequence` snapshot with a new key; a same-key
+  rerender does not replace the working sequence.

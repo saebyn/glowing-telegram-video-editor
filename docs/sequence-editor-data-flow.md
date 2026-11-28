@@ -48,10 +48,8 @@ should use compiler success as a prerequisite for valid placement geometry.
 `previewHlsUrl` tells the browser where to fetch Preview media. `s3Location`
 is the current field for the opaque reference passed to the renderer; the
 host decides what its value means. The compiler should preserve any supplied
-string, including `""`, and report a missing value instead of substituting
-the source ID or the Preview URL. The
-[render reference ticket](../.scratch/sequence-editor/issues/91-require-a-render-source-reference.md)
-tracks the missing-value case without renaming the field.
+string, including `""`, and report `missing-source` for a missing value
+instead of substituting the source ID or the Preview URL.
 
 <a id="from-a-gesture-to-a-host-accepted-edit"></a>
 
@@ -101,29 +99,27 @@ sequenceDiagram
     participant Presentation
     participant HLS as HLS fetch and decode
     Transport->>Reader: Request current sequence frame and direction
-    alt Current path with all slots occupied
-        Reader->>Reader: Wait for a preparation slot
-        Reader-->>Transport: Loading, even if the new frame is a gap
-    else Intended path for a new seek
-        Reader->>Presentation: Resolve what the frame needs
-        Presentation-->>Reader: Contributions at source times, gap, or diagnostic
-        alt No contributions required
-            Reader-->>Transport: Ready with black picture and silence
-        else Undefined transition
-            Reader-->>Transport: Failed with a transition diagnostic
-        else Current frame requires media
-            Reader->>HLS: Prioritize required source samples over obsolete work
-            HLS-->>Reader: Samples or a failure affecting the requested interval
-            Reader-->>Transport: Readiness for the current frame only
-        end
+    Reader->>Presentation: Resolve what the frame needs
+    Presentation-->>Reader: Contributions at source times, gap, or diagnostic
+    alt No contributions required
+        Reader-->>Transport: Ready with black picture and silence
+    else Undefined transition
+        Reader-->>Transport: Failed with a transition diagnostic
+    else Current frame requires media
+        Reader->>HLS: Prioritize required source samples over obsolete work
+        HLS-->>Reader: Samples or a failure affecting the requested interval
+        Reader-->>Transport: Readiness for the current frame only
     end
 ```
 
 Presentation resolves *what* to play; the reader fetches and decodes it. The
-session still owns *when* to advance. The
-[seek scheduling ticket](../.scratch/sequence-editor/issues/92-prioritize-the-current-preview-seek.md)
-tracks queue behavior without changing the cache budget or the session clock.
+session still owns *when* to advance. A seek into a gap doesn't wait for a
+decode slot. The reader can reclaim obsolete work to prioritize a media seek
+within its existing limits, while reusing reads the current frame still
+needs. [Seeks that need a media-kind probe](../.scratch/sequence-editor/issues/106-prioritize-seeks-that-need-a-media-kind-probe.md)
+can still wait behind obsolete reads.
+
 The target host supplies a direct HLS media playlist for each playback
 rendition. A [multivariant playlist](../GLOSSARY.md#language) lists alternative
-streams rather than media segments; choosing among those streams is
-[out of scope](../.scratch/sequence-editor/issues/93-clarify-hls-variant-contributions.md).
+streams rather than media segments; choosing among those streams is outside
+the [Preview contract](sequence-editor-design.md#sequence-preview-target).

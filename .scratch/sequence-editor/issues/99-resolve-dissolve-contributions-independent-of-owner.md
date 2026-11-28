@@ -2,7 +2,7 @@
 
 Status: needs-triage
 Review priority: P2
-Related: [32 — Show cut-spanning dissolves and source extensions](32-show-cut-spanning-dissolves-and-source-extensions.md)
+Related: [32 — Show cut-spanning dissolves and source extensions](https://github.com/saebyn/glowing-telegram-video-editor/blob/73061f9df5e2e2b3cdc1716efa74c726b8724218/.scratch/sequence-editor/issues/32-show-cut-spanning-dissolves-and-source-extensions.md)
 
 ## Problem
 

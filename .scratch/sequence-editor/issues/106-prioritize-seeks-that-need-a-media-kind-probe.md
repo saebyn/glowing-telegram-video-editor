@@ -2,8 +2,8 @@
 
 Status: needs-triage
 Review priority: P2
-Related: [77 — Bound the decoded-media cache](77-bound-preview-cache-across-renditions.md),
-[92 — Prioritize the current Preview seek](92-prioritize-the-current-preview-seek.md)
+Related: [Preview cache budget](../../../docs/sequence-editor-design.md#sequence-preview-target),
+[92 — Prioritize the current Preview seek](https://github.com/saebyn/glowing-telegram-video-editor/blob/73061f9df5e2e2b3cdc1716efa74c726b8724218/.scratch/sequence-editor/issues/92-prioritize-the-current-preview-seek.md)
 
 ## Problem
 

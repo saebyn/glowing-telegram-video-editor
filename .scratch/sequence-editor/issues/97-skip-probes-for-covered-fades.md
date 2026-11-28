@@ -2,8 +2,8 @@
 
 Status: needs-triage
 Review priority: P2
-Related: [49 — Sequence Preview HLS playback](49-design-hls-playback-for-sequence-preview.md),
-[89 — Omit fully hidden fades from the CutList](89-omit-fully-hidden-fades-from-cutlist.md)
+Related: [Sequence Preview behavior](../../../docs/sequence-editor-design.md#sequence-preview-target),
+[89 — Omit fully hidden fades from the CutList](https://github.com/saebyn/glowing-telegram-video-editor/blob/73061f9df5e2e2b3cdc1716efa74c726b8724218/.scratch/sequence-editor/issues/89-omit-fully-hidden-fades-from-cutlist.md)
 
 ## Problem
 

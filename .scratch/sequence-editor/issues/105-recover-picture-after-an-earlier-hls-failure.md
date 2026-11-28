@@ -2,7 +2,7 @@
 
 Status: needs-triage
 Review priority: P2
-Related: [76 — Keep decodable Preview pictures before an HLS failure](76-keep-decodable-frames-before-hls-failure.md)
+Related: [76 — Keep decodable Preview pictures before an HLS failure](https://github.com/saebyn/glowing-telegram-video-editor/blob/73061f9df5e2e2b3cdc1716efa74c726b8724218/.scratch/sequence-editor/issues/76-keep-decodable-frames-before-hls-failure.md)
 
 ## Problem
 

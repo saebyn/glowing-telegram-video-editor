@@ -109,6 +109,31 @@ The package includes library source under `src/` as well as `dist/`. Check that
 neither tree contains stories, tests, or test fixtures, and that the published
 entry points are present.
 
+### Measuring production bundle changes
+
+**Measure bundle size, not lines.** Run `npm run build` before and after with
+the same Node version, lockfile, and build settings except for the change being
+evaluated. Record the baseline revision, raw bytes (`wc -c`), and gzip bytes
+(`gzip -n -9 -c < file | wc -c`) for the shipped JS and both CSS exports.
+Use gzip bytes as the primary comparison. Exclude source maps, declarations,
+and Storybook output. Report `styles.css` and `custom-only.css` separately
+because they are alternatives; include referenced assets when a change
+affects them. If there are multiple JS chunks, count them all for the release
+total, and report initial and deferred bytes separately for consumer fixtures.
+Moving a dependency to the host is not a bundle size saving.
+
+**Extract shared behavior only when the contract is the same.** Share behavior
+that has one reason to change behind a small interface. Keep editing rules
+independent of UI adapters and don't introduce extension hooks without a real
+caller. An extraction that only moves code or saves source lines without
+saving bundle bytes isn't a win for bundle cleanup.
+
+`compileCutList` is exported at the package root; there is no compiler-only
+entry. Keep the full HLS.js build for source review: the light-build
+benchmark saved bytes but did not establish playback parity. The
+[archived bundle audit](https://github.com/saebyn/glowing-telegram-video-editor/blob/73061f9df5e2e2b3cdc1716efa74c726b8724218/.scratch/sequence-editor/issues/61-isolate-the-compiler-package-entry.md#bundle-audit-results)
+records those earlier benchmarks, not the current release size.
+
 ## Releases
 
 Publishing a GitHub release triggers the [npm publish workflow](../.github/workflows/publish.yml). Pushing a tag or saving a draft release does not trigger it. The workflow installs dependencies, builds the library, and runs `npm publish`.
