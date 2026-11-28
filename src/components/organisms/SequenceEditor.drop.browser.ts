@@ -259,36 +259,33 @@ test("holding a pool clip at the right edge reaches past the endpoint without ch
   const { timeline, startDrag, emissions } = await openDropStory(page, layeredEditStoryId);
   const { xAt, y, pixelsPerFrame } = await trackGeometry(timeline, "Alternate", 240);
   const lighthouse = timeline.getByRole("button", { name: "Lighthouse", exact: true });
+  const status = timeline.getByRole("status");
+  const duration = timeline.getByText("Duration: 00:04", { exact: true });
   const before = await lighthouse.last().boundingBox();
-  if (!before) throw new Error("Expected Lighthouse on Alternate");
+  const durationBox = await duration.boundingBox();
+  if (!before || !durationBox) throw new Error("Expected Lighthouse on Alternate and the duration");
 
   await startDrag(xAt(240) - 12, y);
+  await expect(status).toBeVisible();
   // Scroll far enough that frame 270 will be safely away from the right scroll zone.
   await expect
     .poll(async () => (await lighthouse.last().boundingBox())?.x ?? before.x)
     .toBeLessThan(before.x - 30 * pixelsPerFrame - 50);
-  await page.mouse.move(xAt(180) - 2, y);
-  await page.mouse.move(xAt(180), y);
-  // Wait for the final native dragover and the widget's pending scroll render.
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-      }),
-  );
+  // Leave the tracks without releasing. The cleared preview confirms the browser
+  // delivered the native drag movement and the timeline has stopped edge scrolling.
+  await page.mouse.move(xAt(180), durationBox.y + durationBox.height / 2);
+  await expect(status).toHaveCount(0);
   const after = await lighthouse.last().boundingBox();
   if (!after) throw new Error("Expected Lighthouse to remain visible after scrolling");
   expect(after.width).toBeCloseTo(before.width, 0);
   const destination = xAt(270) - (before.x - after.x);
   await page.mouse.move(destination - 2, y);
   await page.mouse.move(destination, y);
-  await expect(timeline.getByRole("status")).toHaveText(
-    "Lighthouse → Alternate · Sequence frame 270",
-  );
+  await expect(status).toHaveText("Lighthouse → Alternate · Sequence frame 270");
   const preview = timeline.getByRole("figure", { name: "Proposed placement: Lighthouse" });
   await expect(preview).toBeVisible();
   expect((await preview.boundingBox())?.x).toBeCloseTo(destination + 1, 0);
-  await expect(timeline).toContainText("Duration: 00:04");
+  await expect(duration).toBeVisible();
   expect(await emissions()).toStrictEqual(noEdits);
   await page.mouse.up();
 
