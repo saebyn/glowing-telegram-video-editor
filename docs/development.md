@@ -11,9 +11,9 @@ npm ci
 | Task | Command |
 | --- | --- |
 | Type-check | `npm run typecheck` |
-| Run unit and Storybook tests once | `npm test -- --run` |
-| Run unit tests without Chromium | `npm test -- --run --project unit` |
-| Run only the Storybook Vitest project | `npm test -- --run --project storybook` |
+| Run unit tests without Chromium | `npm test` (add `-- --run` to run once) |
+| Run the Storybook Vitest project | `npm run test:storybook` |
+| Run both Vitest projects once | `npx vitest run` |
 | Run browser tests against Storybook | `npm run test:browser` |
 | Open the Vitest UI (uses the URL printed on startup) | `npm run test:ui` |
 | Lint with Oxlint | `npm run lint` |
@@ -26,9 +26,11 @@ npm ci
 | Start Storybook at [localhost:6006](http://localhost:6006) | `npm run storybook` |
 | Build static Storybook | `npm run build-storybook` |
 
-[Test CI](../.github/workflows/unittest.yml) installs dependencies and Chromium,
-then runs lint, formatting, Vitest, and the packed CSS browser check on pushes
-and pull requests to `main`.
+[Test CI](../.github/workflows/test.yml) runs lint, formatting checks, and the
+library build on pushes and pull requests to `main`. On non-draft pull requests,
+it runs unit tests before installing Chromium and running the standalone
+Playwright suite. It runs the Storybook suite on those pull requests and on
+pushes to `main`. Marking a draft ready for review triggers the tests.
 [Chromatic](../.github/workflows/chromatic.yml) checks Storybook on pushes.
 For UI changes, exercise the affected stories in the browser and check light
 and dark modes where applicable.
@@ -92,12 +94,6 @@ such as the toolbar, inspector, or timeline.
 Keep `dts({ outDir: "dist" })` in [`vite.config.ts`](../vite.config.ts) and `compilerOptions.rootDir: "./src"` in [`tsconfig.json`](../tsconfig.json). The plugin uses `rootDir` to put `index.d.ts` at the root of `dist/`; without it, declarations can land under `dist/src/` and miss the types export. Leave declaration bundling off (`bundleTypes`, called `rollupTypes` in older versions): API Extractor has failed to resolve `@/` aliases here and emitted `export {}`.
 
 To inspect what npm would ship, run `npm run build` followed by `npm pack --dry-run`.
-After building, run `timeout --kill-after=5s 150s npm run test:packed-css` on
-Linux (also run by Test CI). The test runs `npm pack`, installs the tarball in
-a fresh Vite app, and checks in Chromium that the Export icon renders as a glyph
-with only `custom-only.css` imported. It serves that app on an ephemeral
-localhost port, not Storybook. To test an existing tarball instead, append
-`-- /path/to/package.tgz`.
 
 ## Releases
 

@@ -12,7 +12,7 @@ Glowing Telegram Video Editor is a React and TypeScript component library for vi
 
 ## Storybook server lifecycle
 
-- Prefer one-shot checks: `npm test -- --run --project storybook` for story tests, or `npm run test:browser` to let Playwright start and stop its own Storybook on port `6007`.
+- Prefer one-shot checks: `npm run test:storybook` for story tests, or `npm run test:browser` to let Playwright start and stop its own Storybook on port `6007`.
 - For a manual preview, check the port before starting. Reuse an existing server only if it serves the intended worktree; otherwise identify its owner rather than starting another copy on a different port or killing an unknown process.
 - Give every agent-started preview a hard timeout, including HTTP servers for static Storybook builds. On Linux, for example: `timeout --kill-after=10s 15m npm run storybook -- --ci --host 127.0.0.1 --exact-port`. Record the port and how to stop the server; don't use `nohup` or `disown`.
 - Stop the server and its child processes as soon as verification is done, even if it fails. Before handing off or ending the session, verify the port is no longer listening (for example, `ss -ltnp 'sport = :6006'`). Don't rely on closing OpenCode to clean up, and don't stop servers you didn't start without the user's permission.

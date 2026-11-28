@@ -1,0 +1,49 @@
+name: "Tests"
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Use Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - run: npm ci
+      - run: npm run lint:ci
+      - run: npm run format:check
+      - run: npm run build
+
+      - name: Run unit tests
+        if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+        run: npm test
+
+      - name: Install Playwright Chromium
+        id: playwright
+        if: github.event_name == 'push' || !github.event.pull_request.draft
+        run: npx playwright install --with-deps chromium
+
+      - name: Run browser tests
+        if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+        run: npm run test:browser
+        timeout-minutes: 15
+
+      - name: Run Storybook tests
+        if: ${{ !cancelled() && steps.playwright.outcome == 'success' }}
+        run: npm run test:storybook
