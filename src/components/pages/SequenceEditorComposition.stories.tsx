@@ -47,14 +47,16 @@ const clips: VideoClip[] = [
     sourceOutFrame: 360,
   },
 ];
+// Both example sources use the same bundled rendition, independently of their render references.
+const compositionRendition = "./preview-fixtures/composition.m3u8";
 const sources = {
   "harbor-recording": {
     s3Location: "s3://sequence-fixtures/harbor.mp4",
-    previewHlsUrl: "/fixtures/harbor.m3u8",
+    previewHlsUrl: compositionRendition,
   },
   "bridge-recording": {
     s3Location: "s3://sequence-fixtures/bridge.mp4",
-    previewHlsUrl: "/fixtures/bridge.m3u8",
+    previewHlsUrl: compositionRendition,
   },
 };
 const titles = { harbor: "Harbor", bridge: "Bridge" };
