@@ -1,9 +1,0 @@
-{
-  "recommendations": [
-    "bradlc.vscode-tailwindcss",
-    "oxc.oxc-vscode",
-    "editorconfig.editorconfig",
-    "stivo.tailwind-fold",
-    "vitest.explorer"
-  ]
-}
