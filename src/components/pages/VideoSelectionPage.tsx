@@ -40,14 +40,14 @@ function SourceReview({ content, onExport }: VideoSelectionPageProps) {
     videoPlayerRef.current?.seekTo(sourceFrame);
   }
 
-  function appendSectionToClips(section: Section) {
+  function clipFromSection(section: Section): VideoClip | null {
     const sourceInFrame = snapFrame(section.sourceFrame, durationFrames);
     const sourceOutFrame = snapFrame(
       section.sourceOutFrame ?? sourceInFrame + secondsToFrame(10, frameRate),
       durationFrames,
     );
-    if (sourceOutFrame <= sourceInFrame) return;
-    const clip: VideoClip = {
+    if (sourceOutFrame <= sourceInFrame) return null;
+    return {
       id: `${sourceId}:section:${sourceInFrame}-${sourceOutFrame}`,
       sourceId,
       sourceFrameRate: frameRate,
@@ -55,13 +55,28 @@ function SourceReview({ content, onExport }: VideoSelectionPageProps) {
       sourceInFrame,
       sourceOutFrame,
     };
+  }
 
-    setSelectedClips((prevClips) => {
-      const prevClipsWithoutNew = prevClips.filter((prevClip) => prevClip.id !== clip.id);
-
-      return [...prevClipsWithoutNew, clip];
+  function appendClips(clips: VideoClip[]) {
+    setSelectedClips((previous) => {
+      const selectedIds = new Set(previous.map((clip) => clip.id));
+      const additions = clips.filter((clip) => {
+        if (selectedIds.has(clip.id)) return false;
+        selectedIds.add(clip.id);
+        return true;
+      });
+      return additions.length > 0 ? [...previous, ...additions] : previous;
     });
   }
+
+  function appendSectionToClips(section: Section) {
+    const clip = clipFromSection(section);
+    if (clip) appendClips([clip]);
+  }
+
+  const highlightClips = content.highlights.map(clipFromSection).filter((clip) => clip !== null);
+  const selectedIds = new Set(selectedClips.map((clip) => clip.id));
+  const allHighlightsSelected = highlightClips.every((clip) => selectedIds.has(clip.id));
 
   function handleCopyPoint(point: "sourceInFrame" | "sourceOutFrame") {
     return (id: string) => {
@@ -91,25 +106,11 @@ function SourceReview({ content, onExport }: VideoSelectionPageProps) {
   });
 
   return (
-    <div className="flex h-screen bg-gray-100 dark:bg-gray-800">
-      <ClipSelectionDialog
-        show={selectedClips.length > 0}
-        clips={selectedClips}
-        onExport={() => {
-          onExport?.(selectedClips);
-        }}
-        onClear={() => setSelectedClips([])}
-        onReorder={(newClips) => setSelectedClips(newClips)}
-        onRemove={(id) => setSelectedClips(selectedClips.filter((clip) => clip.id !== id))}
-        onCopyInPoint={handleCopyPoint("sourceInFrame")}
-        onCopyOutPoint={handleCopyPoint("sourceOutFrame")}
-        onSeekToFrame={handleSeekToFrame}
-      />
-
+    <div className="flex h-full min-h-0 overflow-hidden bg-gray-100 dark:bg-gray-800">
       <Sidebar content={content} onSeekToFrame={handleSeekToFrame} playheadFrame={playheadFrame} />
 
-      <div className="flex flex-1 flex-col">
-        <main className="flex-1 overflow-auto p-4">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col xl:flex-row">
+        <main className="min-h-0 min-w-0 flex-1 overflow-auto p-4">
           <Heading level={1} id="top">
             {content.title}
           </Heading>
@@ -218,9 +219,18 @@ function SourceReview({ content, onExport }: VideoSelectionPageProps) {
             </Button>
           </div>
 
-          <Heading level={2} id="highlights">
-            Highlights
-          </Heading>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <Heading
+              level={2}
+              id="highlights"
+              className="text-xl font-bold text-gray-800 dark:text-white"
+            >
+              Highlights
+            </Heading>
+            <Button onClick={() => appendClips(highlightClips)} disabled={allHighlightsSelected}>
+              Select all highlights
+            </Button>
+          </div>
           <TimeTable
             rows={content.highlights}
             onSeekToFrame={handleSeekToFrame}
@@ -256,6 +266,17 @@ function SourceReview({ content, onExport }: VideoSelectionPageProps) {
             includeCategory
           />
         </main>
+        <ClipSelectionDialog
+          show={selectedClips.length > 0}
+          clips={selectedClips}
+          onExport={() => onExport?.(selectedClips)}
+          onClear={() => setSelectedClips([])}
+          onReorder={setSelectedClips}
+          onRemove={(id) => setSelectedClips((clips) => clips.filter((clip) => clip.id !== id))}
+          onCopyInPoint={handleCopyPoint("sourceInFrame")}
+          onCopyOutPoint={handleCopyPoint("sourceOutFrame")}
+          onSeekToFrame={handleSeekToFrame}
+        />
       </div>
     </div>
   );

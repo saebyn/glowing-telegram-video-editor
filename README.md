@@ -328,6 +328,12 @@ for cross-track moves and deletion.
 
 The main component for reviewing video content with AI-generated highlights, attentions, and transcription errors. Provides synchronized playback, timeline visualization, and clip selection.
 
+The page fills its parent's height. Give the parent a defined height, such as the
+remaining space in a full-height application layout. Selected clips occupy a
+separate scrollable pane beside the review on wide screens and below it on
+narrower screens. **Select all highlights** adds the remaining highlight ranges
+without replacing existing selections or their edited bounds.
+
 **Props:**
 
 ```typescript

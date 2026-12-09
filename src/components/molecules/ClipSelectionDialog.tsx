@@ -56,9 +56,12 @@ export default function ClipSelectionDialog({
   };
 
   return (
-    <div className="fixed  shadow-lg p-4 flex flex-col space-y-4 right-8 bottom-2 z-50 bg-white text-gray-800 dark:bg-gray-800 dark:text-white">
-      <div className="flex items-center justify-between mb-4">
-        <div className="mr-4">
+    <aside
+      aria-label="Selected Clips"
+      className="flex min-h-0 max-h-[40%] w-full shrink-0 flex-col gap-4 border-t border-gray-200 bg-white p-4 text-gray-800 shadow-lg xl:max-h-none xl:w-96 xl:border-t-0 xl:border-l dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+    >
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
+        <div className="w-full">
           <h2 className="text-xl font-bold">Selected Clips</h2>
           <output className="block font-semibold tabular-nums">
             Total duration: {formatSeconds(totalSeconds)}
@@ -70,58 +73,64 @@ export default function ClipSelectionDialog({
 
         <IconButton variant="primary" onClick={onExport} icon="file_export" text="Export" />
       </div>
-      <ul className="flex-grow overflow-y-auto space-y-1">
+      <ul aria-label="Selected clip ranges" className="min-h-0 flex-1 space-y-2 overflow-y-auto">
         {clips.map((clip, index) => (
           <li
             key={clip.id}
-            className="border border-gray-200 rounded-sm p-1 flex items-center animate-highlight-new"
+            className="animate-highlight-new rounded-sm border border-gray-200 p-2 dark:border-gray-700"
           >
-            <img
-              src={clip.keyframeSrc || DEFAULT_KEYFRAME_SRC}
-              width={48}
-              height={45}
-              alt={`Keyframe for clip ${clip.id}`}
-              className="mr-2"
-            />
-            <div className="flex-grow">
-              <TimeLink
-                onClick={onSeekToFrame}
-                frame={clip.sourceInFrame}
-                frameRate={clip.sourceFrameRate}
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <img
+                src={clip.keyframeSrc || DEFAULT_KEYFRAME_SRC}
+                width={48}
+                height={45}
+                alt={`Keyframe for clip ${clip.id}`}
               />
-              -{" "}
-              <TimeLink
-                onClick={onSeekToFrame}
-                frame={clip.sourceOutFrame}
-                frameRate={clip.sourceFrameRate}
-              />
+              <div>
+                <TimeLink
+                  onClick={onSeekToFrame}
+                  frame={clip.sourceInFrame}
+                  frameRate={clip.sourceFrameRate}
+                />
+                -{" "}
+                <TimeLink
+                  onClick={onSeekToFrame}
+                  frame={clip.sourceOutFrame}
+                  frameRate={clip.sourceFrameRate}
+                />
+              </div>
             </div>
-            <div className="flex space-x-1">
+            <div className="flex flex-wrap gap-1">
               <IconButton
+                className="mx-0! px-2! py-1!"
                 onClick={() => handleRemove(clip.id)}
                 icon="close"
                 title="Remove"
                 variant="danger"
               />
               <IconButton
+                className="mx-0! px-2! py-1!"
                 onClick={() => handleReorder(index, "up")}
                 disabled={index === 0}
                 icon="move_up"
                 title="Move up"
               />
               <IconButton
+                className="mx-0! px-2! py-1!"
                 onClick={() => handleReorder(index, "down")}
                 disabled={index === clips.length - 1}
                 icon="move_down"
                 title="Move down"
               />
               <IconButton
+                className="mx-0! px-2! py-1!"
                 onClick={() => onCopyInPoint(clip.id)}
                 icon="line_start_square"
                 title="Copy in point from playhead"
                 variant="secondary"
               />
               <IconButton
+                className="mx-0! px-2! py-1!"
                 onClick={() => onCopyOutPoint(clip.id)}
                 icon="line_end_square"
                 title="Copy out point from playhead"
@@ -131,6 +140,6 @@ export default function ClipSelectionDialog({
           </li>
         ))}
       </ul>
-    </div>
+    </aside>
   );
 }
