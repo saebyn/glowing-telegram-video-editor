@@ -219,7 +219,7 @@ function SourceReview({ content, onExport }: VideoSelectionPageProps) {
             </Button>
           </div>
 
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="mt-6 mb-4 flex flex-wrap items-center gap-3">
             <Heading
               level={2}
               id="highlights"
@@ -227,7 +227,12 @@ function SourceReview({ content, onExport }: VideoSelectionPageProps) {
             >
               Highlights
             </Heading>
-            <Button onClick={() => appendClips(highlightClips)} disabled={allHighlightsSelected}>
+            <Button
+              className="mx-0! px-3! py-2! text-sm text-gray-800 dark:text-gray-100"
+              variant="secondary"
+              onClick={() => appendClips(highlightClips)}
+              disabled={allHighlightsSelected}
+            >
               Select all highlights
             </Button>
           </div>
@@ -266,17 +271,21 @@ function SourceReview({ content, onExport }: VideoSelectionPageProps) {
             includeCategory
           />
         </main>
-        <ClipSelectionDialog
-          show={selectedClips.length > 0}
-          clips={selectedClips}
-          onExport={() => onExport?.(selectedClips)}
-          onClear={() => setSelectedClips([])}
-          onReorder={setSelectedClips}
-          onRemove={(id) => setSelectedClips((clips) => clips.filter((clip) => clip.id !== id))}
-          onCopyInPoint={handleCopyPoint("sourceInFrame")}
-          onCopyOutPoint={handleCopyPoint("sourceOutFrame")}
-          onSeekToFrame={handleSeekToFrame}
-        />
+        {selectedClips.length > 0 && (
+          <div className="flex min-h-0 max-h-[50%] shrink-0 flex-col border-t border-gray-200 xl:max-h-none xl:w-[36rem] xl:border-t-0 xl:border-l dark:border-gray-700">
+            <ClipSelectionDialog
+              show
+              clips={selectedClips}
+              onExport={() => onExport?.(selectedClips)}
+              onClear={() => setSelectedClips([])}
+              onReorder={setSelectedClips}
+              onRemove={(id) => setSelectedClips((clips) => clips.filter((clip) => clip.id !== id))}
+              onCopyInPoint={handleCopyPoint("sourceInFrame")}
+              onCopyOutPoint={handleCopyPoint("sourceOutFrame")}
+              onSeekToFrame={handleSeekToFrame}
+            />
+          </div>
+        )}
       </div>
     </div>
   );
