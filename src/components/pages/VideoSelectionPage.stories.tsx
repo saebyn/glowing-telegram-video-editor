@@ -5,6 +5,8 @@ export default {
   title: "Pages/VideoSelectionPage",
   component: VideoSelectionPage,
   tags: ["pages"],
+  parameters: { layout: "fullscreen" },
+  decorators: [(Story: () => React.ReactNode) => <div className="h-screen">{Story()}</div>],
 };
 
 export const Default = {
@@ -73,4 +75,43 @@ export const DenseChat = {
       ],
     },
   },
+};
+
+export const ManyHighlights = {
+  args: {
+    ...Default.args,
+    content: {
+      ...Default.args.content,
+      sourceId: "many-highlights",
+      title: "Review a large highlight selection",
+      frameRate: { numerator: 30, denominator: 1 },
+      video_url: "/preview-fixtures/markers.m3u8",
+      durationFrames: 120,
+      highlights: Array.from({ length: 30 }, (_, index) => ({
+        sourceFrame: index * 4,
+        sourceOutFrame: (index + 1) * 4,
+        description: `Highlight ${String(index + 1).padStart(2, "0")}`,
+        reasoning: "A short suggested clip to review before adding it to the project.",
+      })),
+      attentions: [],
+      transcription_errors: [],
+      silences: [],
+      chat_history: [],
+      transcript: [],
+    },
+  },
+};
+
+export const EmbeddedReview = {
+  ...ManyHighlights,
+  decorators: [
+    (Story: () => React.ReactNode) => (
+      <div className="flex h-full flex-col">
+        <header className="flex h-28 shrink-0 items-center bg-gray-700 px-6 text-white">
+          Host navigation and review steps
+        </header>
+        <div className="min-h-0 flex-1">{Story()}</div>
+      </div>
+    ),
+  ],
 };

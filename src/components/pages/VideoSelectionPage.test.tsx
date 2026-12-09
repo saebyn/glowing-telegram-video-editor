@@ -229,6 +229,80 @@ it("exports distinct source ranges that start on the same snapped frame", () => 
   ]);
 });
 
+it("selects all valid highlight ranges once on the native source grid", () => {
+  const content = parseContent({ ...rawSource, highlights: nearbyHighlights });
+  content.highlights.push(
+    content.highlights[0],
+    { sourceFrame: 540, sourceOutFrame: 720, description: "Clamped highlight" },
+    { sourceFrame: 600, sourceOutFrame: 660, description: "Beyond the source" },
+  );
+  const onExport = vi.fn();
+  render(
+    <ProjectProvider frameRate={{ numerator: 30, denominator: 1 }}>
+      <VideoSelectionPage content={content} onExport={onExport} />
+    </ProjectProvider>,
+  );
+
+  const selectAll = screen.getByRole("button", { name: "Select all highlights" });
+  fireEvent.click(selectAll);
+  expect(selectAll).toBeDisabled();
+  fireEvent.click(selectAll);
+  fireEvent.click(within(screen.getByRole("main")).getByRole("button", { name: "Export" }));
+
+  expect(onExport).toHaveBeenCalledWith([
+    expect.objectContaining({ sourceInFrame: 6, sourceOutFrame: 60 }),
+    expect.objectContaining({ sourceInFrame: 6, sourceOutFrame: 120 }),
+    expect.objectContaining({ sourceInFrame: 240, sourceOutFrame: 300 }),
+    expect.objectContaining({ sourceInFrame: 540, sourceOutFrame: 600 }),
+  ]);
+  for (const clip of onExport.mock.calls[0][0]) {
+    expect(clip.sourceFrameRate).toEqual(rawSource.frameRate);
+  }
+});
+
+it("bulk selection preserves manual selections, edited bounds, and the existing order", () => {
+  const content = parseContent({ ...rawSource, highlights: nearbyHighlights });
+  content.attentions = [{ sourceFrame: 300, sourceOutFrame: 390, description: "Manual section" }];
+  const onExport = vi.fn();
+  const { container } = render(<VideoSelectionPage content={content} onExport={onExport} />);
+  const timeline = within(screen.getByRole("region", { name: "Source timeline" }));
+  fireEvent.click(timeline.getByRole("button", { name: "Manual section" }), {
+    shiftKey: true,
+    detail: 1,
+  });
+  fireEvent.click(
+    within(screen.getByRole("row", { name: /First highlight/ })).getByRole("button", {
+      name: "Clip",
+    }),
+  );
+
+  const video = container.querySelector("video")!;
+  video.currentTime = 0.5;
+  fireEvent.timeUpdate(video);
+  const selected = within(screen.getByRole("complementary", { name: "Selected Clips" }));
+  fireEvent.click(selected.getAllByTitle("Copy in point from playhead")[1]);
+  fireEvent.click(selected.getAllByTitle("Move up")[1]);
+  fireEvent.click(screen.getByRole("button", { name: "Select all highlights" }));
+  fireEvent.click(within(screen.getByRole("main")).getByRole("button", { name: "Export" }));
+
+  expect(onExport).toHaveBeenLastCalledWith([
+    expect.objectContaining({ sourceInFrame: 30, sourceOutFrame: 60 }),
+    expect.objectContaining({ sourceInFrame: 300, sourceOutFrame: 390 }),
+    expect.objectContaining({ sourceInFrame: 6, sourceOutFrame: 120 }),
+    expect.objectContaining({ sourceInFrame: 240, sourceOutFrame: 300 }),
+  ]);
+
+  fireEvent.click(selected.getAllByTitle("Remove")[3]);
+  expect(screen.getByRole("button", { name: "Select all highlights" })).toBeEnabled();
+  fireEvent.click(screen.getByRole("button", { name: "Select all highlights" }));
+  expect(selected.getAllByRole("listitem")).toHaveLength(4);
+});
+
+it("disables bulk selection when there are no highlights", () => {
+  render(<VideoSelectionPage content={parseContent(rawSource)} />);
+  expect(screen.getByRole("button", { name: "Select all highlights" })).toBeDisabled();
+});
+
 it("filters every sidebar annotation on a shared frame independently", () => {
   const content = parseContent({ ...rawSource, highlights: nearbyHighlights });
   render(<VideoSelectionPage content={content} />);

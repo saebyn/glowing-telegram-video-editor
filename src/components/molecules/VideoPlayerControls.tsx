@@ -58,7 +58,7 @@ export default function VideoPlayerControls({
   const timestamp = format(`PT${video?.currentTime.toFixed(0) || 0}S`);
 
   return (
-    <div className="m-4 flex items-start">
+    <div className="m-4 flex flex-wrap items-start gap-y-2">
       {!isPlaying ? (
         <button
           type="button"
