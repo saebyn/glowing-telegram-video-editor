@@ -34,6 +34,8 @@ for (const { story, count } of [
     const list = selection.getByRole("list", { name: "Selected clip ranges" });
     const rows = list.getByRole("listitem");
     await expect(rows).toHaveCount(count);
+    // Icon ligatures must finish loading before measuring row layout or overflow.
+    await page.evaluate(() => document.fonts.ready);
     expect(await list.evaluate((element) => element.scrollTop)).toBe(0);
     for (const row of await rows.all()) {
       await expectCompleteRow(row, list);
@@ -68,6 +70,7 @@ test("many selected cuts scroll complete rows without moving the header", async 
   const list = selection.getByRole("list", { name: "Selected clip ranges" });
   const rows = list.getByRole("listitem");
   await expect(rows).toHaveCount(30);
+  await page.evaluate(() => document.fonts.ready);
   await expectCompleteRow(rows.first(), list);
   expect(await list.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
   const heading = selection.getByRole("heading", { name: "Selected Clips" });
@@ -92,6 +95,7 @@ test("a narrow selected-cuts pane keeps all row actions within its scroll area",
   const list = selection.getByRole("list", { name: "Selected clip ranges" });
   const rows = list.getByRole("listitem");
   await expect(rows).toHaveCount(3);
+  await page.evaluate(() => document.fonts.ready);
   await expectCompleteRow(rows.first(), list);
   expect(
     await list.evaluate((element) => element.scrollWidth - element.clientWidth),

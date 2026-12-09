@@ -22,6 +22,7 @@ test("bulk highlight selection sits beside its section heading", async ({ page }
   const heading = main.getByRole("heading", { name: "Highlights", exact: true });
   const selectAll = main.getByRole("button", { name: "Select all highlights" });
   await selectAll.scrollIntoViewIfNeeded();
+  await page.evaluate(() => document.fonts.ready);
   await expectContained(heading, main);
   await expectContained(selectAll, main);
   const headingBounds = (await heading.boundingBox())!;
@@ -61,6 +62,8 @@ for (const { width, height, colorScheme } of [
     const selection = page.getByRole("complementary", { name: "Selected Clips" });
     const list = selection.getByRole("list", { name: "Selected clip ranges" });
     await expect(list.getByRole("listitem")).toHaveCount(30);
+    // Selected clip icon ligatures can affect overflow while their font loads.
+    await page.evaluate(() => document.fonts.ready);
     await expectContained(list.getByRole("listitem").first(), list);
     const reviewBounds = (await page.getByRole("main").boundingBox())!;
     const selectionBounds = (await selection.boundingBox())!;
