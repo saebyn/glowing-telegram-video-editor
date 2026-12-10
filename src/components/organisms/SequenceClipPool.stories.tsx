@@ -61,3 +61,23 @@ export const KnownSourceEnd: Story = {
     await expect(canvas.queryByText("Past source end", { exact: true })).not.toBeInTheDocument();
   },
 };
+
+export const NarrowMixedThumbnails: Story = {
+  args: {
+    clips: sequenceStoryMedia.clips.map((clip) =>
+      clip.id === "ambience" ? { ...clip, keyframeSrc: undefined } : clip,
+    ),
+    titles: {
+      ...sequenceStoryMedia.titles,
+      lighthouse: "A long lighthouse clip title that must not cover the duration",
+    },
+    thumbnails: { lighthouse: "/missing-thumbnail.png" },
+  },
+  decorators: [
+    (Story) => (
+      <div className="w-[154px]">
+        <Story />
+      </div>
+    ),
+  ],
+};
