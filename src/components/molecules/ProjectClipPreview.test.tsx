@@ -40,7 +40,7 @@ it("shows identifying metadata immediately and replaces a failed still with a fa
 it("preserves selection and title editing without requiring hover", () => {
   const onSelect = vi.fn();
   const onTitleUpdate = vi.fn();
-  const prompt = vi.spyOn(window, "prompt").mockReturnValue("Renamed clip");
+  vi.stubGlobal("prompt", vi.fn(() => "Renamed clip"));
   try {
     render(
       <ProjectProvider frameRate={{ numerator: 60, denominator: 1 }}>
@@ -57,6 +57,6 @@ it("preserves selection and title editing without requiring hover", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit clip title" }));
     expect(onTitleUpdate).toHaveBeenCalledWith("example", "Renamed clip");
   } finally {
-    prompt.mockRestore();
+    vi.unstubAllGlobals();
   }
 });
