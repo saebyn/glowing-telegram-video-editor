@@ -80,10 +80,6 @@ export default function ProjectClipPool({
     onClipSelect?.(clipId, selected);
   };
 
-  const handleTitleUpdate = (clipId: string, newTitle: string) => {
-    onTitleUpdate?.(clipId, newTitle);
-  };
-
   const handleDragStart = (event: React.DragEvent<HTMLDivElement>, clipId: string) => {
     // If the dragged clip is not selected, only drag that clip
     // If the dragged clip is selected, drag all selected clips
@@ -105,17 +101,17 @@ export default function ProjectClipPool({
               key={clip.id}
               draggable
               onDragStart={(e) => handleDragStart(e, clip.id)}
-              className="cursor-grab active:cursor-grabbing"
+              className="min-w-0 max-w-full cursor-grab active:cursor-grabbing"
             >
               <ProjectClipPreview
                 id={clip.id}
-                thumbnailUrl={thumbnails[clip.id] || clip.keyframeSrc || ""}
+                thumbnailUrl={thumbnails[clip.id] || clip.keyframeSrc}
                 keyframeUrls={keyframes[clip.id] || []}
                 title={titles[clip.id]}
                 durationFrames={getProjectFrameCount(clip, frameRate)}
                 width={clipWidth}
                 height={clipHeight}
-                onTitleUpdate={handleTitleUpdate}
+                onTitleUpdate={onTitleUpdate}
                 {...(showCheckboxes
                   ? {
                       showCheckbox: true,
