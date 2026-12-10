@@ -116,7 +116,12 @@ function ProjectClipPreview(props: ProjectClipPreviewProps) {
             stroke="currentColor"
           >
             <title>Drag Handle</title>
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8h16M4 16h16" />
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M4 8h16M4 16h16"
+            />
           </svg>
         </div>
         <div className="absolute inset-x-0 bottom-0 bg-black/80 px-1.5 py-1 text-white">
