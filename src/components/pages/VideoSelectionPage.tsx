@@ -181,9 +181,7 @@ function SourceReview({
               role="alert"
               className="my-2 rounded-sm bg-amber-100 p-2 text-amber-950 dark:bg-amber-950 dark:text-amber-100"
             >
-              <p>
-                {unavailableCount} saved clip(s) are invalid or belong to a different source.
-              </p>
+              <p>{unavailableCount} saved clip(s) are invalid or belong to a different source.</p>
               <p>Editing the valid selection will also discard the unavailable entries.</p>
               <Button onClick={() => commitSelection(selectedClips, true)}>
                 Discard unavailable clips
