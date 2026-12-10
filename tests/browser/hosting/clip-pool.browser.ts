@@ -6,7 +6,9 @@ for (const colorScheme of ["light", "dark"] as const) {
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ colorScheme });
-    await page.goto("/iframe.html?id=organisms-sequenceclippool--narrow-mixed-thumbnails&viewMode=story");
+    await page.goto(
+      "/iframe.html?id=organisms-sequenceclippool--narrow-mixed-thumbnails&viewMode=story",
+    );
 
     const pool = page.getByRole("heading", { name: "Clip Pool" }).locator("..");
     const cards = pool.getByRole("article");
@@ -23,7 +25,9 @@ for (const colorScheme of ["light", "dark"] as const) {
       const titleBounds = (await title.boundingBox())!;
       const durationBounds = (await duration.boundingBox())!;
       expect(titleBounds.y + titleBounds.height).toBeLessThanOrEqual(durationBounds.y + 1);
-      expect(durationBounds.y + durationBounds.height).toBeLessThanOrEqual(bounds.y + bounds.height);
+      expect(durationBounds.y + durationBounds.height).toBeLessThanOrEqual(
+        bounds.y + bounds.height,
+      );
     }
 
     const harbor = cards.filter({ hasText: "Harbor" }).first();
