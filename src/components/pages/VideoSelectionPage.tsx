@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Button from "@/components/atoms/Button";
 import Heading from "@/components/atoms/Heading";
 import ClipSelectionDialog from "@/components/molecules/ClipSelectionDialog";
@@ -11,12 +11,52 @@ import Sidebar from "@/components/organisms/Sidebar";
 import SourceTimeline from "@/components/organisms/SourceTimeline";
 import useKeyboardShortcuts from "@/hooks/useKeyboardShortcuts";
 import type { ChatMessage, Section, TranscriptSegment, VideoClip, VideoMetadata } from "@/types";
+import { isValidSourceRange } from "@/utils/clipPlacements";
 import findGaps from "@/utils/findGaps";
-import { secondsToFrame, snapFrame } from "@/utils/frames";
+import { isValidFrameRate, secondsToFrame, snapFrame } from "@/utils/frames";
 
-interface VideoSelectionPageProps {
+export interface VideoSelectionPageProps {
   content: VideoMetadata;
+  /** Snapshot opened on mount. Change the React key to reopen or discard it. */
+  initialSelectedClips?: readonly VideoClip[];
+  /** Receives the resulting working selection after each committed user edit. */
+  onSelectedClipsChange?: (clips: VideoClip[]) => void;
+  /** Explicit export request; does not clear the working selection. */
   onExport?: (clips: VideoClip[]) => void;
+}
+
+/** Never reinterpret a saved range on a different source frame grid. */
+function clipsForSource(clips: readonly VideoClip[], content: VideoMetadata): VideoClip[] {
+  const seen = new Set<string>();
+  return clips.filter((clip) => {
+    if (
+      clip.sourceId !== content.sourceId ||
+      seen.has(clip.id) ||
+      !clip.sourceFrameRate ||
+      !isValidFrameRate(clip.sourceFrameRate) ||
+      !isValidFrameRate(content.frameRate) ||
+      !isValidSourceRange(clip, content.durationFrames) ||
+      BigInt(clip.sourceFrameRate.numerator) * BigInt(content.frameRate.denominator) !==
+        BigInt(content.frameRate.numerator) * BigInt(clip.sourceFrameRate.denominator)
+    ) {
+      return false;
+    }
+    seen.add(clip.id);
+    return true;
+  });
+}
+
+function sameClip(a: VideoClip, b: VideoClip): boolean {
+  return (
+    a.id === b.id &&
+    a.sourceId === b.sourceId &&
+    a.sourceInFrame === b.sourceInFrame &&
+    a.sourceOutFrame === b.sourceOutFrame &&
+    a.sourceFrameRate.numerator === b.sourceFrameRate.numerator &&
+    a.sourceFrameRate.denominator === b.sourceFrameRate.denominator &&
+    a.sourceDurationFrames === b.sourceDurationFrames &&
+    a.keyframeSrc === b.keyframeSrc
+  );
 }
 
 const SILENCE_CLIP_THRESHOLDS = {
@@ -28,13 +68,32 @@ export default function VideoSelectionPage(props: VideoSelectionPageProps) {
   return <SourceReview key={props.content.sourceId} {...props} />;
 }
 
-function SourceReview({ content, onExport }: VideoSelectionPageProps) {
+function SourceReview({
+  content,
+  initialSelectedClips = [],
+  onSelectedClipsChange,
+  onExport,
+}: VideoSelectionPageProps) {
   const [playheadFrame, setPlayheadFrame] = useState(0);
   const [followPlayback, setFollowPlayback] = useState(true);
   const videoPlayerRef = useRef<VideoPlayerRef>(null);
-  const [selectedClips, setSelectedClips] = useState<VideoClip[]>([]);
+  const [workingClips, setWorkingClips] = useState<VideoClip[]>(() => [...initialSelectedClips]);
+  const selectedClips = useMemo(() => clipsForSource(workingClips, content), [workingClips, content]);
+  const unavailableCount = workingClips.length - selectedClips.length;
 
   const { sourceId, frameRate, durationFrames } = content;
+
+  function commitSelection(next: VideoClip[]) {
+    if (
+      unavailableCount === 0 &&
+      next.length === selectedClips.length &&
+      next.every((clip, index) => sameClip(clip, selectedClips[index]))
+    ) {
+      return;
+    }
+    setWorkingClips(next);
+    onSelectedClipsChange?.(next);
+  }
 
   function handleSeekToFrame(sourceFrame: number) {
     videoPlayerRef.current?.seekTo(sourceFrame);
@@ -58,15 +117,13 @@ function SourceReview({ content, onExport }: VideoSelectionPageProps) {
   }
 
   function appendClips(clips: VideoClip[]) {
-    setSelectedClips((previous) => {
-      const selectedIds = new Set(previous.map((clip) => clip.id));
-      const additions = clips.filter((clip) => {
-        if (selectedIds.has(clip.id)) return false;
-        selectedIds.add(clip.id);
-        return true;
-      });
-      return additions.length > 0 ? [...previous, ...additions] : previous;
+    const ids = new Set(selectedClips.map((clip) => clip.id));
+    const additions = clips.filter((clip) => {
+      if (ids.has(clip.id)) return false;
+      ids.add(clip.id);
+      return true;
     });
+    if (additions.length > 0) commitSelection([...selectedClips, ...additions]);
   }
 
   function appendSectionToClips(section: Section) {
@@ -80,12 +137,13 @@ function SourceReview({ content, onExport }: VideoSelectionPageProps) {
 
   function handleCopyPoint(point: "sourceInFrame" | "sourceOutFrame") {
     return (id: string) => {
-      setSelectedClips((clips) =>
-        clips.map((clip) => {
+      commitSelection(
+        selectedClips.map((clip) => {
           if (clip.id === id) {
             const frame = snapFrame(playheadFrame, durationFrames);
             if (
-              point === "sourceInFrame" ? frame < clip.sourceOutFrame : frame > clip.sourceInFrame
+              frame !== clip[point] &&
+              (point === "sourceInFrame" ? frame < clip.sourceOutFrame : frame > clip.sourceInFrame)
             ) {
               return { ...clip, [point]: frame };
             }
@@ -114,6 +172,21 @@ function SourceReview({ content, onExport }: VideoSelectionPageProps) {
           <Heading level={1} id="top">
             {content.title}
           </Heading>
+
+          {unavailableCount > 0 && (
+            <div
+              role="alert"
+              className="my-2 rounded-sm bg-amber-100 p-2 text-amber-950 dark:bg-amber-950 dark:text-amber-100"
+            >
+              <p>
+                {unavailableCount} saved clip(s) are invalid or belong to a different source.
+                Reopen a corrected selection or discard the unavailable clips to continue.
+              </p>
+              <Button onClick={() => commitSelection(selectedClips)}>
+                Discard unavailable clips
+              </Button>
+            </div>
+          )}
 
           <Viewport
             videoPlayer={
@@ -188,13 +261,14 @@ function SourceReview({ content, onExport }: VideoSelectionPageProps) {
               onClick={() => {
                 onExport?.(selectedClips);
               }}
+              disabled={unavailableCount > 0}
               variant="primary"
             >
               Export
             </Button>
             <Button
               onClick={() => {
-                setSelectedClips(
+                commitSelection(
                   findGaps(
                     {
                       durationFrames,
@@ -276,10 +350,13 @@ function SourceReview({ content, onExport }: VideoSelectionPageProps) {
             <ClipSelectionDialog
               show
               clips={selectedClips}
-              onExport={() => onExport?.(selectedClips)}
-              onClear={() => setSelectedClips([])}
-              onReorder={setSelectedClips}
-              onRemove={(id) => setSelectedClips((clips) => clips.filter((clip) => clip.id !== id))}
+              onExport={() => {
+                if (unavailableCount === 0) onExport?.(selectedClips);
+              }}
+              exportDisabled={unavailableCount > 0}
+              onClear={() => commitSelection([])}
+              onReorder={commitSelection}
+              onRemove={(id) => commitSelection(selectedClips.filter((clip) => clip.id !== id))}
               onCopyInPoint={handleCopyPoint("sourceInFrame")}
               onCopyOutPoint={handleCopyPoint("sourceOutFrame")}
               onSeekToFrame={handleSeekToFrame}
