@@ -21,7 +21,7 @@ it("shows identifying metadata immediately and replaces a failed still with a fa
     </ProjectProvider>,
   );
 
-  expect(screen.getByRole("group", { name: "Example clip, 00:02" })).toBeVisible();
+  expect(screen.getByRole("article", { name: "Example clip, 00:02" })).toBeVisible();
   expect(screen.getByText("Example clip", { exact: true })).toBeVisible();
   expect(screen.getByText("00:02", { exact: true })).toBeVisible();
   fireEvent.error(container.querySelector("img")!);
