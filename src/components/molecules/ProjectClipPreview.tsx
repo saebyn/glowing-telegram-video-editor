@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import usePreloadImages from "@/hooks/usePreloadImages";
 import { useProjectFrameRate } from "@/context/ProjectContext";
 import { formatFrames } from "@/utils/frames";
@@ -6,7 +6,8 @@ import { formatFrames } from "@/utils/frames";
 const KEYFRAME_INTERVAL_MS = 200;
 
 type ProjectClipPreviewProps = {
-  thumbnailUrl: string;
+  /** Optional still image; an empty or failed URL also uses the fallback. */
+  thumbnailUrl?: string;
   keyframeUrls: string[];
   title?: string;
   /** Clip length in project frames. */
@@ -15,7 +16,7 @@ type ProjectClipPreviewProps = {
   height: string;
   id: string;
   onTitleUpdate?: (id: string, newTitle: string) => void;
-  /** Force the hover overlay to remain visible (e.g. while a trim drag is active) */
+  /** @deprecated Clip metadata is now always visible. */
   forceShowOverlay?: boolean;
 } & (
   | {
@@ -26,6 +27,22 @@ type ProjectClipPreviewProps = {
       showCheckbox?: false;
     }
 );
+
+function PreviewImage({ url }: { url: string }) {
+  const [failed, setFailed] = useState(false);
+
+  if (failed) return null;
+
+  return (
+    <img
+      src={url}
+      alt=""
+      draggable={false}
+      onError={() => setFailed(true)}
+      className="pointer-events-none absolute inset-0 h-full w-full object-cover object-top"
+    />
+  );
+}
 
 function HoverKeyframe({ urls }: { urls: string[] }) {
   const [keyframe, setKeyframe] = useState(0);
@@ -40,83 +57,57 @@ function HoverKeyframe({ urls }: { urls: string[] }) {
     return () => clearInterval(interval);
   }, [count]);
 
-  return (
-    <div
-      className="w-full h-full bg-top bg-no-repeat bg-[length:100%_auto] absolute top-0 left-0"
-      style={{ backgroundImage: `url(${urls[keyframe]})` }}
-    />
-  );
+  const url = urls[keyframe % count];
+  return url ? <PreviewImage key={url} url={url} /> : null;
 }
 
 function ProjectClipPreview(props: ProjectClipPreviewProps) {
   const frameRate = useProjectFrameRate();
   const [hover, setHover] = useState(false);
 
-  usePreloadImages(props.keyframeUrls);
+  const keyframes = useMemo(
+    () => props.keyframeUrls.filter((url) => url.trim() !== ""),
+    [props.keyframeUrls],
+  );
+  usePreloadImages(keyframes);
+
+  const title = props.title || `Clip ${props.id}`;
+  const duration = formatFrames(props.durationFrames, frameRate);
+  const thumbnail = props.thumbnailUrl?.trim() || keyframes[0];
 
   const handleClick = () => {
     if (!props.onTitleUpdate) return;
 
-    const newTitle = prompt("Enter new title:", props.title || `Clip ${props.id}`);
+    const newTitle = prompt("Enter new title:", title);
     if (newTitle !== null && newTitle.trim() !== "") {
       props.onTitleUpdate(props.id, newTitle.trim());
     }
   };
 
-  const overlayVisible = hover || props.forceShowOverlay;
-
   return (
     <div
-      className="relative border border-gray-300 dark:border-gray-600 rounded-md overflow-hidden w-[150px]"
+      role="group"
+      aria-label={`${title}, ${duration}`}
+      tabIndex={0}
+      className="relative max-w-full overflow-hidden rounded-md border border-gray-300 bg-gray-200 focus-visible:outline-2 focus-visible:outline-blue-500 dark:border-gray-600 dark:bg-gray-700"
       style={{ width: props.width, height: props.height }}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
       <div
-        className="w-full h-full bg-top bg-no-repeat bg-[length:100%_auto] absolute top-0 left-0"
-        style={{ backgroundImage: `url(${props.thumbnailUrl})` }}
-      />
-      {hover && props.keyframeUrls.length > 0 && (
-        <HoverKeyframe key={props.keyframeUrls.length} urls={props.keyframeUrls} />
-      )}
-      <div
-        className="p-2 absolute top-0 bottom-0 w-full bg-gradient-to-t from-black/70 to-transparent text-white transition-opacity"
-        style={{ opacity: overlayVisible ? 1 : 0 }}
+        aria-hidden="true"
+        className="absolute inset-x-0 top-1 flex justify-center text-xs text-gray-600 dark:text-gray-300"
       >
-        <div className="text-sm font-medium left-7 right-0 absolute">
-          {props.title || `Clip ${props.id}`}
-
-          <button
-            type="button"
-            onClick={handleClick}
-            aria-label="Edit clip title"
-            className="inline-block ml-2 align-middle border-0 bg-transparent p-0 cursor-pointer"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              className="h-4 w-4 text-white opacity-75 inline-block"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <title>Edit Title</title>
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-              />
-            </svg>
-          </button>
-        </div>
-        <div className="text-xs absolute right-1 bottom-1">
-          {formatFrames(props.durationFrames, frameRate)}
-        </div>
+        <span className="material-symbols-outlined">movie</span>
       </div>
-      <div className="absolute top-2 left-1 cursor-move">
+      {thumbnail && <PreviewImage key={thumbnail} url={thumbnail} />}
+      {hover && keyframes.length > 0 && (
+        <HoverKeyframe key={keyframes.join("\n")} urls={keyframes} />
+      )}
+      <div className="absolute top-1 left-1 cursor-move rounded-sm bg-black/75 p-0.5">
         <svg
           xmlns="http://www.w3.org/2000/svg"
-          className="h-5 w-5 text-white opacity-75"
+          className="h-4 w-4 text-white"
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -125,19 +116,51 @@ function ProjectClipPreview(props: ProjectClipPreviewProps) {
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8h16M4 16h16" />
         </svg>
       </div>
-      {props.showCheckbox && (
-        <div className="absolute bottom-1 left-2">
-          <label className="inline-flex items-center">
+      <div className="absolute inset-x-0 bottom-0 bg-black/80 px-1.5 py-1 text-white">
+        <div className="flex min-w-0 items-center gap-1">
+          <span
+            className="min-w-0 flex-1 line-clamp-2 text-xs leading-tight font-medium"
+            title={title}
+          >
+            {title}
+          </span>
+          {props.onTitleUpdate && (
+            <button
+              type="button"
+              onClick={handleClick}
+              aria-label="Edit clip title"
+              className="shrink-0 cursor-pointer rounded-sm border-0 bg-transparent p-1 focus-visible:outline-2"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-4 w-4 text-white"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <title>Edit Title</title>
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                />
+              </svg>
+            </button>
+          )}
+        </div>
+        <div className="flex items-center justify-end gap-2 text-xs tabular-nums">
+          {props.showCheckbox && (
             <input
               type="checkbox"
               aria-label="Select clip"
-              className="form-checkbox h-4 w-4 text-blue-600"
-              onChange={(e) => props.onSelect(props.id, e.target.checked)}
+              className="form-checkbox mr-auto h-4 w-4 text-blue-600"
+              onChange={(event) => props.onSelect(props.id, event.target.checked)}
             />
-            <span className="sr-only">Select</span>
-          </label>
+          )}
+          <span>{duration}</span>
         </div>
-      )}
+      </div>
     </div>
   );
 }
