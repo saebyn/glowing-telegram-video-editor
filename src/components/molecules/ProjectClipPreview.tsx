@@ -98,11 +98,11 @@ function ProjectClipPreview(props: ProjectClipPreviewProps) {
         aria-hidden="true"
         className="absolute inset-x-0 top-1 flex justify-center text-xs text-gray-600 dark:text-gray-300"
       >
-        <span className="material-symbols-outlined">movie</span>
+        <span className="pl-5">No thumbnail</span>
       </div>
-      {thumbnail && <PreviewImage key={thumbnail} url={thumbnail} />}
+      {thumbnail && <PreviewImage key={`still:${thumbnail}`} url={thumbnail} />}
       {hover && keyframes.length > 0 && (
-        <HoverKeyframe key={keyframes.join("\n")} urls={keyframes} />
+        <HoverKeyframe key={`hover:${keyframes.join("\n")}`} urls={keyframes} />
       )}
       <div className="absolute top-1 left-1 cursor-move rounded-sm bg-black/75 p-0.5">
         <svg
