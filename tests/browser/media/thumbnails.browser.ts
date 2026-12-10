@@ -129,11 +129,8 @@ async function hoverFrames(clip: Locator) {
 }
 
 async function cardImageUrls(clip: Locator) {
-  return clip.locator("*").evaluateAll((elements) =>
-    elements.flatMap((element) => {
-      const imageUrl = getComputedStyle(element).backgroundImage.match(/^url\("(.+)"\)$/);
-      return imageUrl ? [new URL(imageUrl[1]).pathname.replace(/^.*\//, "")] : [];
-    }),
+  return clip.locator("img").evaluateAll((images) =>
+    images.map((image) => new URL((image as HTMLImageElement).src).pathname.replace(/^.*\//, "")),
   );
 }
 
