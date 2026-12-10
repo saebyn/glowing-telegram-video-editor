@@ -148,15 +148,17 @@ test("a host can reopen an edited selection and retry export without losing the 
 
   const saved = page.locator('pre[aria-label="Saved selection snapshot"]');
   const exported = page.locator('pre[aria-label="Exported selection snapshot"]');
-  await expect.poll(async () => JSON.parse((await saved.textContent())!)).toEqual([
-    expect.objectContaining({ id: "many-highlights:section:4-8", sourceOutFrame: 8 }),
-    expect.objectContaining({
-      id: "many-highlights:section:0-4",
-      sourceInFrame: 0,
-      sourceOutFrame: 8,
-    }),
-    expect.objectContaining({ id: "many-highlights:section:8-12", sourceOutFrame: 12 }),
-  ]);
+  await expect
+    .poll(async () => JSON.parse((await saved.textContent())!))
+    .toEqual([
+      expect.objectContaining({ id: "many-highlights:section:4-8", sourceOutFrame: 8 }),
+      expect.objectContaining({
+        id: "many-highlights:section:0-4",
+        sourceInFrame: 0,
+        sourceOutFrame: 8,
+      }),
+      expect.objectContaining({ id: "many-highlights:section:8-12", sourceOutFrame: 12 }),
+    ]);
   const draft = (await saved.textContent())!;
 
   await page.getByRole("button", { name: "Close review" }).click();
