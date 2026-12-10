@@ -9,7 +9,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.goto("/iframe.html?id=organisms-sequenceclippool--narrow-mixed-thumbnails&viewMode=story");
 
     const pool = page.getByRole("heading", { name: "Clip Pool" }).locator("..");
-    const cards = pool.getByRole("group");
+    const cards = pool.getByRole("article");
     await expect(cards).toHaveCount(3);
     for (const card of await cards.all()) {
       await expect(card).toBeVisible();
@@ -44,7 +44,7 @@ test("a long title does not cover keyboard-accessible title and selection contro
   page,
 }) => {
   await page.goto("/iframe.html?id=molecules-projectclippreview--long-title&viewMode=story");
-  const card = page.getByRole("group", { name: /A very long clip title/ });
+  const card = page.getByRole("article", { name: /A very long clip title/ });
   await card.focus();
   await expect(card).toBeFocused();
   await page.keyboard.press("Tab");
