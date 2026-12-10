@@ -78,7 +78,10 @@ function SourceReview({
   const [followPlayback, setFollowPlayback] = useState(true);
   const videoPlayerRef = useRef<VideoPlayerRef>(null);
   const [workingClips, setWorkingClips] = useState<VideoClip[]>(() => [...initialSelectedClips]);
-  const selectedClips = useMemo(() => clipsForSource(workingClips, content), [workingClips, content]);
+  const selectedClips = useMemo(
+    () => clipsForSource(workingClips, content),
+    [workingClips, content],
+  );
   const unavailableCount = workingClips.length - selectedClips.length;
 
   const { sourceId, frameRate, durationFrames } = content;
@@ -180,9 +183,8 @@ function SourceReview({
             >
               <p>
                 {unavailableCount} saved clip(s) are invalid or belong to a different source.
-                Reopen a corrected selection or discard the unavailable clips. Editing the valid
-                selection will also discard the unavailable entries.
               </p>
+              <p>Editing the valid selection will also discard the unavailable entries.</p>
               <Button onClick={() => commitSelection(selectedClips, true)}>
                 Discard unavailable clips
               </Button>
