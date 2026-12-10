@@ -1,4 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { fn } from "storybook/test";
+import harborThumbnail from "@/fixtures/sequence-harbor.svg?no-inline";
+import lighthouseThumbnail from "@/fixtures/sequence-lighthouse.svg?no-inline";
 import { withSampleProject } from "@/fixtures/video";
 import ProjectClipPreview from "./ProjectClipPreview";
 
@@ -20,26 +23,37 @@ type Story = StoryObj<typeof meta>;
 
 export const Default = {
   args: {
-    thumbnailUrl:
-      "http://d347j9o7s02wqh.cloudfront.net/keyframes/2025-11-09/2025-11-09%2008-38-21.mkv/frame-016500.png",
-    keyframeUrls: [
-      "http://d347j9o7s02wqh.cloudfront.net/keyframes/2025-11-09/2025-11-09%2008-38-21.mkv/frame-016500.png",
-      "http://d347j9o7s02wqh.cloudfront.net/keyframes/2025-11-09/2025-11-09%2008-38-21.mkv/frame-016750.png",
-      "http://d347j9o7s02wqh.cloudfront.net/keyframes/2025-11-09/2025-11-09%2008-38-21.mkv/frame-017000.png",
-      "http://d347j9o7s02wqh.cloudfront.net/keyframes/2025-11-09/2025-11-09%2008-38-21.mkv/frame-017250.png",
-      "http://d347j9o7s02wqh.cloudfront.net/keyframes/2025-11-09/2025-11-09%2008-38-21.mkv/frame-017500.png",
-      "http://d347j9o7s02wqh.cloudfront.net/keyframes/2025-11-09/2025-11-09%2008-38-21.mkv/frame-017750.png",
-      "http://d347j9o7s02wqh.cloudfront.net/keyframes/2025-11-09/2025-11-09%2008-38-21.mkv/frame-018000.png",
-      "http://d347j9o7s02wqh.cloudfront.net/keyframes/2025-11-09/2025-11-09%2008-38-21.mkv/frame-018250.png",
-      "http://d347j9o7s02wqh.cloudfront.net/keyframes/2025-11-09/2025-11-09%2008-38-21.mkv/frame-018500.png",
-      "http://d347j9o7s02wqh.cloudfront.net/keyframes/2025-11-09/2025-11-09%2008-38-21.mkv/frame-018750.png",
-      "http://d347j9o7s02wqh.cloudfront.net/keyframes/2025-11-09/2025-11-09%2008-38-21.mkv/frame-019000.png",
-    ],
+    thumbnailUrl: harborThumbnail,
+    keyframeUrls: [harborThumbnail, lighthouseThumbnail],
     title: "Sample Project Clip",
     durationFrames: 7200,
     width: "150px",
     height: "115px",
     id: "clip-1",
     showCheckbox: false,
+  },
+} satisfies Story;
+
+export const MissingThumbnail = {
+  args: {
+    ...Default.args,
+    thumbnailUrl: undefined,
+    keyframeUrls: [],
+    width: "136px",
+    height: "76px",
+  },
+} satisfies Story;
+
+export const BrokenThumbnail = {
+  args: { ...MissingThumbnail.args, thumbnailUrl: "/missing-thumbnail.png" },
+} satisfies Story;
+
+export const LongTitle = {
+  args: {
+    ...MissingThumbnail.args,
+    title: "A very long clip title describing an important moment from the source",
+    showCheckbox: true,
+    onSelect: fn(),
+    onTitleUpdate: fn(),
   },
 } satisfies Story;
