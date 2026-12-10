@@ -13,6 +13,7 @@ export {
 };
 
 export type * from "./types";
+export type { VideoSelectionPageProps } from "./components/pages/VideoSelectionPage";
 export {
   default as SequenceEditorPage,
   type SequenceEditorPageProps,
