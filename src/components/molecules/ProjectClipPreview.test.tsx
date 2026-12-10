@@ -40,7 +40,8 @@ it("shows identifying metadata immediately and replaces a failed still with a fa
 it("preserves selection and title editing without requiring hover", () => {
   const onSelect = vi.fn();
   const onTitleUpdate = vi.fn();
-  vi.stubGlobal("prompt", vi.fn(() => "Renamed clip"));
+  const prompt = vi.fn(() => "Renamed clip");
+  vi.stubGlobal("prompt", prompt);
   try {
     render(
       <ProjectProvider frameRate={{ numerator: 60, denominator: 1 }}>
