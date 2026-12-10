@@ -151,7 +151,10 @@ function DraftHost() {
         </details>
         <details>
           <summary>Export request (draft retained)</summary>
-          <pre className="max-h-40 max-w-full overflow-auto" aria-label="Exported selection snapshot">
+          <pre
+            className="max-h-40 max-w-full overflow-auto"
+            aria-label="Exported selection snapshot"
+          >
             {JSON.stringify(exportedClips)}
           </pre>
         </details>
