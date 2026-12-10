@@ -384,9 +384,7 @@ it("notifies every selection edit and restores the ordered trimmed draft without
   fireEvent.click(selection.getAllByTitle("Move up")[1]);
   expect(onSelectedClipsChange).toHaveBeenCalledTimes(5);
 
-  const draft = JSON.parse(
-    JSON.stringify(onSelectedClipsChange.mock.lastCall![0]),
-  ) as VideoClip[];
+  const draft = JSON.parse(JSON.stringify(onSelectedClipsChange.mock.lastCall![0])) as VideoClip[];
   expect(draft).toEqual([
     expect.objectContaining({ id: "source-a:section:240-300", sourceInFrame: 240 }),
     expect.objectContaining({
