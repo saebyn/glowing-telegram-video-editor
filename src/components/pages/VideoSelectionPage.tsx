@@ -83,9 +83,9 @@ function SourceReview({
 
   const { sourceId, frameRate, durationFrames } = content;
 
-  function commitSelection(next: VideoClip[]) {
+  function commitSelection(next: VideoClip[], discardUnavailable = false) {
     if (
-      unavailableCount === 0 &&
+      !(discardUnavailable && unavailableCount > 0) &&
       next.length === selectedClips.length &&
       next.every((clip, index) => sameClip(clip, selectedClips[index]))
     ) {
@@ -180,9 +180,10 @@ function SourceReview({
             >
               <p>
                 {unavailableCount} saved clip(s) are invalid or belong to a different source.
-                Reopen a corrected selection or discard the unavailable clips to continue.
+                Reopen a corrected selection or discard the unavailable clips. Editing the valid
+                selection will also discard the unavailable entries.
               </p>
-              <Button onClick={() => commitSelection(selectedClips)}>
+              <Button onClick={() => commitSelection(selectedClips, true)}>
                 Discard unavailable clips
               </Button>
             </div>
@@ -259,7 +260,7 @@ function SourceReview({
           <div className="flex justify-end gap-2">
             <Button
               onClick={() => {
-                onExport?.(selectedClips);
+                if (unavailableCount === 0) onExport?.(selectedClips);
               }}
               disabled={unavailableCount > 0}
               variant="primary"
