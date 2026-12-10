@@ -465,19 +465,24 @@ The `onSelect` prop and `showCheckbox` use a discriminated union — `onSelect` 
 ```typescript
 type ProjectClipPreviewProps = {
   id: string;
-  thumbnailUrl: string;
+  thumbnailUrl?: string;              // Still image, if available
   keyframeUrls: string[];              // URLs for hover animation
   title?: string;
   durationFrames: number;              // Clip length in project frames
   width: string;
   height: string;
   onTitleUpdate?: (id: string, newTitle: string) => void;
-  forceShowOverlay?: boolean;          // Force the overlay to be visible
+  forceShowOverlay?: boolean;          // Deprecated: metadata is always visible
 } & (
   | { showCheckbox: true; onSelect: (id: string, selected: boolean) => void }
   | { showCheckbox?: false }
 )
 ```
+
+Titles and durations are always visible. Missing or failed thumbnail images use a
+neutral placeholder; supplied frame thumbnails still animate on hover. Long titles
+wrap and truncate within the card, with the full title available to assistive
+technology. A title-editing button is only shown if `onTitleUpdate` is supplied.
 
 > **Note:** Title editing is triggered via `window.prompt()` (a native browser dialog), not inline editing.
 
