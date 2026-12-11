@@ -12,6 +12,7 @@ interface Props {
   show: boolean;
   onClear: () => void;
   onExport: () => void;
+  exportDisabled?: boolean;
   onRemove: (id: string) => void;
   onReorder: (clips: VideoClip[]) => void;
   onCopyInPoint: (id: string) => void;
@@ -24,6 +25,7 @@ export default function ClipSelectionDialog({
   show,
   onClear,
   onExport,
+  exportDisabled,
   onRemove,
   onReorder,
   onCopyInPoint,
@@ -75,6 +77,7 @@ export default function ClipSelectionDialog({
             className="mx-0!"
             variant="primary"
             onClick={onExport}
+            disabled={exportDisabled}
             icon="file_export"
             text="Export"
           />

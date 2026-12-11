@@ -128,3 +128,54 @@ for (const { width, height, colorScheme } of [
     await expect(selectAll).toBeDisabled();
   });
 }
+
+test("a host can reopen an edited selection and retry export without losing the draft", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(
+    "/iframe.html?id=pages-videoselectionpage--host-managed-selection&viewMode=story",
+  );
+  await page.getByRole("button", { name: "Select all highlights" }).click();
+  const selection = page.getByRole("complementary", { name: "Selected Clips" });
+  const rows = selection.getByRole("listitem");
+  await expect(rows).toHaveCount(3);
+
+  // Extend the first clip to the second clip's out point, then move it below the second.
+  await rows.nth(1).getByRole("link").last().click();
+  await rows.nth(0).getByTitle("Copy out point from playhead").click();
+  await rows.nth(0).getByTitle("Move down").click();
+
+  const saved = page.locator('pre[aria-label="Saved selection snapshot"]');
+  const exported = page.locator('pre[aria-label="Exported selection snapshot"]');
+  await expect
+    .poll(async () => JSON.parse((await saved.textContent())!))
+    .toEqual([
+      expect.objectContaining({ id: "many-highlights:section:4-8", sourceOutFrame: 8 }),
+      expect.objectContaining({
+        id: "many-highlights:section:0-4",
+        sourceInFrame: 0,
+        sourceOutFrame: 8,
+      }),
+      expect.objectContaining({ id: "many-highlights:section:8-12", sourceOutFrame: 12 }),
+    ]);
+  const draft = (await saved.textContent())!;
+
+  await page.getByRole("button", { name: "Close review" }).click();
+  await expect(selection).toHaveCount(0);
+  await page.getByRole("button", { name: "Open review" }).click();
+  await expect(rows).toHaveCount(3);
+  await expect(page.getByRole("button", { name: "Select all highlights" })).toBeDisabled();
+  await selection.getByRole("button", { name: /Export/ }).click();
+  await expect(exported).toHaveText(draft);
+  await expect(saved).toHaveText(draft);
+  await expect(rows).toHaveCount(3);
+
+  await page.getByRole("button", { name: "Reopen saved selection" }).click();
+  await expect(rows).toHaveCount(3);
+  await selection.getByRole("button", { name: /Export/ }).click();
+  await expect(exported).toHaveText(draft);
+  await page.getByRole("button", { name: "Discard draft" }).click();
+  await expect(selection).toHaveCount(0);
+  await expect(saved).toHaveText("[]");
+});

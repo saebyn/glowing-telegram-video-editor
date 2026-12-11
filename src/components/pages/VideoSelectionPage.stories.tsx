@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { action } from "storybook/actions";
+import type { VideoClip } from "@/types";
 import VideoSelectionPage from "./VideoSelectionPage";
 
 export default {
@@ -114,4 +116,67 @@ export const EmbeddedReview = {
       </div>
     ),
   ],
+};
+
+function DraftHost() {
+  const [savedClips, setSavedClips] = useState<VideoClip[]>([]);
+  const [revision, setRevision] = useState(0);
+  const [open, setOpen] = useState(true);
+  const [exportedClips, setExportedClips] = useState<VideoClip[]>([]);
+
+  return (
+    <div className="flex h-full flex-col">
+      <header className="flex flex-wrap items-center gap-3 bg-gray-100 p-3 dark:bg-gray-900">
+        <button type="button" onClick={() => setOpen(!open)}>
+          {open ? "Close review" : "Open review"}
+        </button>
+        <button type="button" onClick={() => setRevision((value) => value + 1)}>
+          Reopen saved selection
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setSavedClips([]);
+            setRevision((value) => value + 1);
+          }}
+        >
+          Discard draft
+        </button>
+        <output aria-label="Saved clip count">{savedClips.length} saved clips</output>
+        <details>
+          <summary>Draft snapshot</summary>
+          <pre className="max-h-40 max-w-full overflow-auto" aria-label="Saved selection snapshot">
+            {JSON.stringify(savedClips)}
+          </pre>
+        </details>
+        <details>
+          <summary>Export request (draft retained)</summary>
+          <pre
+            className="max-h-40 max-w-full overflow-auto"
+            aria-label="Exported selection snapshot"
+          >
+            {JSON.stringify(exportedClips)}
+          </pre>
+        </details>
+      </header>
+      <div className="min-h-0 flex-1">
+        {open && (
+          <VideoSelectionPage
+            key={revision}
+            content={{
+              ...ManyHighlights.args.content,
+              highlights: ManyHighlights.args.content.highlights.slice(0, 3),
+            }}
+            initialSelectedClips={savedClips}
+            onSelectedClipsChange={setSavedClips}
+            onExport={setExportedClips}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+export const HostManagedSelection = {
+  render: () => <DraftHost />,
 };

@@ -338,10 +338,36 @@ without replacing existing selections or their edited bounds.
 
 ```typescript
 interface VideoSelectionPageProps {
-  content: VideoMetadata;     // Video metadata including highlights, attentions, etc.
-  onExport?: (clips: VideoClip[]) => void;  // Callback when clips are exported
+  content: VideoMetadata;
+  initialSelectedClips?: readonly VideoClip[];
+  onSelectedClipsChange?: (clips: VideoClip[]) => void;
+  onExport?: (clips: VideoClip[]) => void;
 }
 ```
+
+The review session opens `initialSelectedClips` only on mount (or when the
+source ID changes) and owns the working selection. To restore, replace, or
+explicitly discard a draft for the same source, change the React `key` and
+supply the desired snapshot (an empty array for discard). Keep the key stable
+while editing; do not derive it from selection changes or save responses.
+
+`onSelectedClipsChange` receives the resulting snapshot after a selection
+mutation, including range edits, reordering, and clearing. Editing works
+without a listener. Opening a snapshot, an unchanged action, and requesting
+export do not emit a selection change. Treat supplied and emitted snapshots
+as immutable. The host owns persistence, including failures and retries.
+
+Restoration preserves clip IDs, source-native frame ranges, and ordering.
+Clips for another source or frame grid, duplicate IDs, and invalid ranges
+are not applied. If a snapshot contains unavailable clips, the review warns
+the user and blocks export until the selection is corrected or the unavailable
+clips are discarded. Editing the valid selection also discards unavailable
+entries. No source ranges are silently clamped or converted. The source's
+current duration determines whether a range is valid.
+
+`onExport` requests export of the current selection without clearing it. Only
+the host knows whether export succeeded; it can reopen an empty selection
+after success if desired.
 
 **Example:**
 

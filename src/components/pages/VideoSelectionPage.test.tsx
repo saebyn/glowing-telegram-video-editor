@@ -3,7 +3,7 @@ import type { TimelineEditor, TimelineState } from "@keplar-404/react-timeline-e
 import type { Ref } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ProjectProvider } from "@/context/ProjectContext";
-import type { RawVideoMetadata } from "@/types";
+import type { RawVideoMetadata, VideoClip } from "@/types";
 import parseContent from "@/utils/parseData";
 import VideoSelectionPage from "./VideoSelectionPage";
 
@@ -344,4 +344,179 @@ it("keeps playback in place and uses the corrected source duration for timeline 
   expect(container.querySelector("video")!.currentTime).toBe(9.75);
   seekNearEnd();
   expect(container.querySelector("video")!.currentTime).toBe(9);
+});
+
+it("notifies every selection edit and restores the ordered trimmed draft without emitting on mount", () => {
+  const content = parseContent({ ...rawSource, highlights: nearbyHighlights });
+  const onSelectedClipsChange = vi.fn<(clips: VideoClip[]) => void>();
+  const onExport = vi.fn();
+  const { container, rerender, unmount } = render(
+    <VideoSelectionPage
+      content={content}
+      onSelectedClipsChange={onSelectedClipsChange}
+      onExport={onExport}
+    />,
+  );
+  const main = within(screen.getByRole("main"));
+  const first = within(screen.getByRole("row", { name: /First highlight/ }));
+  fireEvent.click(first.getByRole("button", { name: "Clip" }));
+  fireEvent.click(first.getByRole("button", { name: "Clip" }));
+  expect(onSelectedClipsChange).toHaveBeenCalledTimes(1);
+
+  const timeline = within(screen.getByRole("region", { name: "Source timeline" }));
+  fireEvent.click(timeline.getByRole("button", { name: "Other highlight" }), {
+    shiftKey: true,
+    detail: 1,
+  });
+  expect(onSelectedClipsChange).toHaveBeenCalledTimes(2);
+
+  const video = container.querySelector("video")!;
+  const selection = within(screen.getByRole("complementary", { name: "Selected Clips" }));
+  video.currentTime = 0.5;
+  fireEvent.timeUpdate(video);
+  fireEvent.click(selection.getAllByTitle("Copy in point from playhead")[0]);
+  fireEvent.click(selection.getAllByTitle("Copy in point from playhead")[0]);
+  expect(onSelectedClipsChange).toHaveBeenCalledTimes(3);
+  video.currentTime = 0.75;
+  fireEvent.timeUpdate(video);
+  fireEvent.click(selection.getAllByTitle("Copy out point from playhead")[0]);
+  expect(onSelectedClipsChange).toHaveBeenCalledTimes(4);
+  fireEvent.click(selection.getAllByTitle("Move up")[1]);
+  expect(onSelectedClipsChange).toHaveBeenCalledTimes(5);
+
+  const draft = JSON.parse(JSON.stringify(onSelectedClipsChange.mock.lastCall![0])) as VideoClip[];
+  expect(draft).toEqual([
+    expect.objectContaining({ id: "source-a:section:240-300", sourceInFrame: 240 }),
+    expect.objectContaining({
+      id: "source-a:section:6-60",
+      sourceInFrame: 30,
+      sourceOutFrame: 45,
+      sourceId: "source-a",
+      sourceFrameRate: rawSource.frameRate,
+    }),
+  ]);
+
+  // A persistence acknowledgement is not a replacement of the working selection.
+  rerender(
+    <VideoSelectionPage
+      content={content}
+      initialSelectedClips={[]}
+      onSelectedClipsChange={onSelectedClipsChange}
+      onExport={onExport}
+    />,
+  );
+  fireEvent.click(main.getByRole("button", { name: "Export" }));
+  expect(onExport).toHaveBeenLastCalledWith(draft);
+  expect(onSelectedClipsChange).toHaveBeenCalledTimes(5);
+  unmount();
+
+  render(
+    <VideoSelectionPage
+      content={content}
+      initialSelectedClips={draft}
+      onSelectedClipsChange={onSelectedClipsChange}
+      onExport={onExport}
+    />,
+  );
+  expect(onSelectedClipsChange).toHaveBeenCalledTimes(5);
+  fireEvent.click(screen.getByRole("button", { name: "Select all highlights" }));
+  const completed = [...draft, expect.objectContaining({ id: "source-a:section:6-120" })];
+  expect(onSelectedClipsChange).toHaveBeenLastCalledWith(completed);
+  const restored = within(screen.getByRole("complementary", { name: "Selected Clips" }));
+  expect(restored.getAllByRole("listitem")).toHaveLength(3);
+  fireEvent.click(restored.getByRole("button", { name: /Export/ }));
+  fireEvent.click(restored.getByRole("button", { name: /Export/ }));
+  expect(onExport).toHaveBeenLastCalledWith(completed);
+  expect(onSelectedClipsChange).toHaveBeenCalledTimes(6);
+  expect(restored.getAllByRole("listitem")).toHaveLength(3);
+
+  fireEvent.click(restored.getAllByTitle("Remove")[2]);
+  expect(onSelectedClipsChange).toHaveBeenLastCalledWith(draft);
+  fireEvent.click(restored.getByRole("button", { name: "Clear" }));
+  expect(onSelectedClipsChange).toHaveBeenLastCalledWith([]);
+  expect(onSelectedClipsChange).toHaveBeenCalledTimes(8);
+});
+
+it("reports generated silence clips once and supports edits without a listener", () => {
+  const content = parseContent({ ...rawSource, length: "PT300S" });
+  content.silences = [{ sourceFrame: 3_600, sourceOutFrame: 7_200 }];
+  const onSelectedClipsChange = vi.fn<(clips: VideoClip[]) => void>();
+  const { rerender } = render(
+    <VideoSelectionPage content={content} onSelectedClipsChange={onSelectedClipsChange} />,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Clip Silences" }));
+  fireEvent.click(screen.getByRole("button", { name: "Clip Silences" }));
+  expect(onSelectedClipsChange).toHaveBeenCalledTimes(1);
+  const draft = onSelectedClipsChange.mock.lastCall![0];
+  expect(draft).toEqual([
+    expect.objectContaining({ sourceInFrame: 0, sourceOutFrame: 3_600 }),
+    expect.objectContaining({ sourceInFrame: 7_200, sourceOutFrame: 18_000 }),
+  ]);
+
+  const onExport = vi.fn();
+  rerender(
+    <VideoSelectionPage
+      key="reopened"
+      content={content}
+      initialSelectedClips={draft}
+      onExport={onExport}
+    />,
+  );
+  const selection = within(screen.getByRole("complementary", { name: "Selected Clips" }));
+  fireEvent.click(selection.getAllByTitle("Move up")[1]);
+  fireEvent.click(selection.getByRole("button", { name: /Export/ }));
+  expect(onExport).toHaveBeenLastCalledWith([draft[1], draft[0]]);
+  rerender(<VideoSelectionPage key="discarded" content={content} />);
+  expect(screen.queryByRole("heading", { name: "Selected Clips" })).not.toBeInTheDocument();
+});
+
+it("rejects wrong-source, duplicate, out-of-bounds and incompatible frame-grid entries", () => {
+  const content = parseContent(rawSource);
+  const valid: VideoClip = {
+    id: "valid",
+    sourceId: content.sourceId,
+    sourceFrameRate: { numerator: 120, denominator: 2 },
+    sourceInFrame: 10,
+    sourceOutFrame: 50,
+  };
+  const draft = [
+    valid,
+    { ...valid, sourceId: "source-b", id: "foreign" },
+    { ...valid, sourceInFrame: 20 },
+    { ...valid, id: "out-of-bounds", sourceOutFrame: 601 },
+    { ...valid, id: "wrong-grid", sourceFrameRate: { numerator: 30, denominator: 1 } },
+    { ...valid, id: "fractional", sourceInFrame: 10.5 },
+  ];
+  const onSelectedClipsChange = vi.fn();
+  const onExport = vi.fn();
+  const { rerender } = render(
+    <VideoSelectionPage
+      content={content}
+      initialSelectedClips={draft}
+      onSelectedClipsChange={onSelectedClipsChange}
+      onExport={onExport}
+    />,
+  );
+  const main = within(screen.getByRole("main"));
+  expect(main.getByRole("alert")).toHaveTextContent("5 saved clip(s)");
+  expect(main.getByRole("button", { name: "Export" })).toBeDisabled();
+  expect(onSelectedClipsChange).not.toHaveBeenCalled();
+  fireEvent.click(main.getByRole("button", { name: "Discard unavailable clips" }));
+  expect(onSelectedClipsChange).toHaveBeenCalledOnce();
+  expect(onSelectedClipsChange).toHaveBeenLastCalledWith([valid]);
+  fireEvent.click(main.getByRole("button", { name: "Export" }));
+  expect(onExport).toHaveBeenLastCalledWith([valid]);
+
+  rerender(
+    <VideoSelectionPage
+      content={{ ...content, sourceId: "source-b" }}
+      initialSelectedClips={[valid]}
+      onSelectedClipsChange={onSelectedClipsChange}
+      onExport={onExport}
+    />,
+  );
+  expect(screen.queryByRole("heading", { name: "Selected Clips" })).not.toBeInTheDocument();
+  expect(screen.getByRole("alert")).toHaveTextContent("1 saved clip(s)");
+  expect(onSelectedClipsChange).toHaveBeenCalledOnce();
 });
