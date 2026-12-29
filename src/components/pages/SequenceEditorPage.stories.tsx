@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { fn } from "storybook/test";
+import { expect, fireEvent, fn, within } from "storybook/test";
 import SequencePreview, { type SequencePreviewProps } from "@/components/molecules/SequencePreview";
 import { ProjectProvider } from "@/context/ProjectContext";
 import harborDepartureThumbnail from "@/fixtures/sequence-harbor-departure.svg?no-inline";
@@ -245,11 +245,13 @@ function renderEditingHost({
 // The local fixtures have constant-amplitude tones. The middle recording is
 // twice as loud. The opening and closing placements reuse the same material.
 export const CorrectOutputLevel: Story = {
+  name: "Audio output leveling",
   parameters: {
     docs: {
+      story: { autoplay: true },
       description: {
         story:
-          "Open Output level, select Lighthouse and play through the cuts. Compare Original and Corrected. Drag the line or a point, then undo. The middle placement has a −6 dB correction. The other two uses of the same clip can be adjusted independently.",
+          "Lighthouse starts 6 dB below its original level. Play through both cuts and compare Original with Corrected. Drag a handle to reshape the ramp, or select either Harbor placement to adjust it independently.",
       },
     },
   },
@@ -301,5 +303,19 @@ export const CorrectOutputLevel: Story = {
     onSequenceChange: fn(),
     onCutListResult: fn(),
   },
-  render: (args) => renderEditingHost({ ...args, slots: { preview: SequencePreview } }),
+  render: (args) =>
+    renderEditingHost({ ...args, slots: { preview: SequencePreview, clipPool: null } }),
+  play: async ({ canvas, userEvent, viewMode }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Output level" }));
+    const timeline = within(canvas.getByRole("region", { name: "Sequence timeline" }));
+    const lighthouse = await timeline.findByRole("button", { name: "Lighthouse Audio and video" });
+    // Activate the placement without starting a pointer drag.
+    await fireEvent.click(lighthouse);
+    const gain = await canvas.findByRole("slider", { name: "Output gain in dB" });
+    await expect(gain).toHaveAttribute("aria-valuetext", "−6.0 dB");
+    const lane = await canvas.findByRole("group", { name: "Output level envelope" });
+    await expect(within(lane).getAllByRole("button")).toHaveLength(4);
+    // The Controls panel can leave the entire lane below the fold.
+    if (viewMode === "story") lane.scrollIntoView({ block: "nearest" });
+  },
 };

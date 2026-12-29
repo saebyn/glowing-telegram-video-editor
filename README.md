@@ -333,7 +333,8 @@ Double-click to add a point. Drag a handle across a cut to move the ramp, or
 use the arrow keys to adjust time and gain. **Snap** applies to range selection
 and leaves point motion free. **Original** bypasses the correction for preview
 only. Switch back to **Corrected** to hear the output. Try both in the
-**Correct Output Level** story under **Pages / SequenceEditorPage**.
+**Audio output leveling** story under **Pages / SequenceEditorPage**. It opens
+with the middle placement selected and its −6 dB correction visible.
 
 A completed drag creates one undo step and emits one sequence change. Save the
 returned `Sequence` with each placement's optional `outputLevel`. Repeated uses

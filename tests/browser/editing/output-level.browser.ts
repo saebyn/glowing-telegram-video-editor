@@ -5,12 +5,10 @@ test("audition, commit once, and undo output gain on one placement", async ({ pa
   const emissions = await recordEditorEmissions(page);
   await openWorkflow(page, outputLevelStoryId);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  const timeline = page.getByRole("region", { name: "Sequence timeline" });
   const lane = page.getByRole("group", { name: "Output level envelope" });
-  await button("Output level").click();
+  await expect(button("Output level")).toHaveAttribute("aria-pressed", "true");
   await expect(lane).toBeVisible();
   await expect(lane.getByRole("button")).toHaveCount(4);
-  await timeline.getByRole("button", { name: "Lighthouse Audio and video", exact: true }).click();
   const slider = page.getByRole("slider", { name: "Output gain in dB" });
   await expect(slider).toHaveAttribute("aria-valuetext", "−6.0 dB");
   await button("Original").click();
@@ -75,7 +73,7 @@ test("moving a cut point uses the grab offset even when Snap is on", async ({ pa
   const emissions = await recordEditorEmissions(page);
   await openWorkflow(page, outputLevelStoryId);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  await button("Output level").click();
+  await expect(page.getByRole("slider", { name: "Output gain in dB" })).toBeVisible();
   await button("Snap").click();
   const lane = page.getByRole("group", { name: "Output level envelope" });
   const point = lane.locator('[data-level-frame="240"]');
