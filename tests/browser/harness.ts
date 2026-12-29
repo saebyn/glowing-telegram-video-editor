@@ -4,7 +4,8 @@ import type { CutListResult, Sequence } from "@/types";
 
 export const roughCutStoryId = "pages-sequenceeditorpage--assemble-a-rough-cut";
 export const layeredEditStoryId = "pages-sequenceeditorpage--rearrange-a-layered-edit";
-type Workflow = typeof roughCutStoryId | typeof layeredEditStoryId;
+export const outputLevelStoryId = "pages-sequenceeditorpage--correct-output-level";
+type Workflow = typeof roughCutStoryId | typeof layeredEditStoryId | typeof outputLevelStoryId;
 type SequenceArgs = Record<
   `sequence.${string}` | `projectRate.${string}`,
   string | number | undefined

@@ -1,3 +1,4 @@
+import { outputGainAt } from "./outputLevel";
 import type { PreviewSample } from "./sequencePresentation";
 
 export interface PreviewSoundBlock extends PreviewSample {
@@ -6,6 +7,8 @@ export interface PreviewSoundBlock extends PreviewSample {
 
 export function createPreviewSound() {
   let context: AudioContext | undefined;
+  let output: GainNode | undefined;
+  let levels: readonly { frame: number; volume: number }[] = [];
   let previousFrame: number | undefined;
   let previousEnd = 0;
   let unlockState: "loading" | "ready" | "failed" = "loading";
@@ -19,6 +22,8 @@ export function createPreviewSound() {
           throw new Error("This browser does not support preview sound.");
         context ??= new AudioContext();
         if (context.state !== "running") await context.resume();
+        output = context.createGain();
+        output.connect(context.destination);
       })().then(
         () => {
           unlockState = "ready";
@@ -32,9 +37,13 @@ export function createPreviewSound() {
     get readiness() {
       return unlockState;
     },
+    setOutputLevel(points: typeof levels) {
+      levels = points;
+    },
     play(frame: number, delay: number, duration: number, blocks: PreviewSoundBlock[]) {
       if (
         !context ||
+        !output ||
         context.state !== "running" ||
         (previousFrame !== undefined && frame <= previousFrame)
       )
@@ -48,6 +57,14 @@ export function createPreviewSound() {
       if (endTime <= now) return;
       previousFrame = frame;
       previousEnd = endTime;
+      const late = Math.max(0, now - start);
+      function ramp(param: AudioParam, from: number, to: number) {
+        param.setValueAtTime(from + ((to - from) * late) / duration, Math.max(now, start));
+        param.linearRampToValueAtTime(to, endTime);
+      }
+      // A transition and the output curve can both change during one frame.
+      // Ramp them separately so the mixed signal receives the authored gain once.
+      ramp(output.gain, outputGainAt(levels, frame), outputGainAt(levels, frame + 1));
       for (const {
         buffers,
         time,
@@ -57,13 +74,8 @@ export function createPreviewSound() {
         length = duration,
       } of blocks) {
         const gain = context.createGain();
-        gain.connect(context.destination);
-        const late = Math.max(0, now - start);
-        gain.gain.setValueAtTime(
-          weight + ((endWeight - weight) * late) / duration,
-          Math.max(now, start),
-        );
-        gain.gain.linearRampToValueAtTime(endWeight, endTime);
+        gain.connect(output);
+        ramp(gain.gain, weight, endWeight);
         let remaining = 0;
         for (const { buffer, timestamp } of buffers) {
           const inPoint = Math.max(time + Math.max(0, late - padding), timestamp);
@@ -86,6 +98,7 @@ export function createPreviewSound() {
     },
     stop() {
       previousFrame = undefined;
+      output?.gain.cancelScheduledValues(0);
       for (const node of playing) node.stop();
       playing.clear();
     },

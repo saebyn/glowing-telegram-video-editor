@@ -7,6 +7,7 @@ import type {
   SourcesById,
   VideoClip,
 } from "@/types";
+import { resolveOutputLevel } from "./outputLevel";
 import { applyCutListTransitions } from "./sequenceTransitions";
 import { resolveVisibleSequence } from "./visibleSequence";
 
@@ -28,9 +29,25 @@ export function analyzeSequence(
   frameRate: FrameRate,
 ) {
   const resolved = resolveVisibleSequence(sequence, clips, sources, frameRate);
+  const result = compileResolvedSequence(resolved);
+  const outputLevel = resolved.layout
+    ? resolveOutputLevel(sequence, clips, frameRate, resolved.layout)
+    : undefined;
+  if (result.ok && outputLevel?.points.some(({ volume }) => volume !== 1)) {
+    // One post-mix curve applied equally to each channel, without downmixing.
+    result.cutList.audioMixing = Array.from(
+      { length: sequence.outputAudioChannels ?? 2 },
+      (_, channel) => ({
+        sourceChannel: channel,
+        outputChannel: channel,
+        keyframes: outputLevel.points.map(({ frame, volume }) => ({ frame, volume })),
+      }),
+    );
+  }
   return {
     durationFrames: resolved.layout?.durationFrames ?? null,
-    result: compileResolvedSequence(resolved),
+    outputLevel,
+    result,
   };
 }
 

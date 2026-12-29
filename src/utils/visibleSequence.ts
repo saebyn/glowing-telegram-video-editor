@@ -3,6 +3,7 @@ import type {
   CutListIssue,
   CutListSource,
   FrameRate,
+  OutputLevelPoint,
   PlacementEdge,
   PlacementTransition,
   Sequence,
@@ -14,6 +15,7 @@ import { getProjectFrameCount, isValidFrameRate } from "./frames";
 import { getSource } from "./sourcesById";
 
 export type ResolvedPlacement = {
+  placementId: string;
   trackIndex: number;
   sequenceStartFrame: number;
   sequenceEndFrame: number;
@@ -40,6 +42,25 @@ export type ResolvedTransition = PlacementTransition & {
   edge: PlacementEdge;
 };
 
+function validLevels(points: readonly OutputLevelPoint[]) {
+  return (
+    Array.isArray(points) &&
+    points.every(
+      (point: OutputLevelPoint, index) =>
+        point != null &&
+        Number.isSafeInteger(point.sourceFrameOffset) &&
+        (index === 0 || point.sourceFrameOffset > points[index - 1].sourceFrameOffset) &&
+        Number.isFinite(point.volume) &&
+        point.volume >= 0 &&
+        (point.unmutedVolume === undefined ||
+          (Number.isFinite(point.unmutedVolume) && point.unmutedVolume >= 0)) &&
+        (point.extension === undefined ||
+          point.extension === "leading" ||
+          point.extension === "trailing"),
+    )
+  );
+}
+
 function isValidStart(frame: number) {
   return Number.isSafeInteger(frame) && frame >= 0;
 }
@@ -61,6 +82,11 @@ export function resolveSequencePlacements(
   const validProjectRate = isValidFrameRate(frameRate);
   if (!validProjectRate) issues.push({ code: "invalid-project-frame-rate", frameRate });
   let canResolveLayout = validProjectRate;
+  const channels = sequence.outputAudioChannels;
+  if (channels !== undefined && (!Number.isInteger(channels) || channels < 1 || channels > 64)) {
+    issues.push({ code: "invalid-output-channels" });
+    canResolveLayout = false;
+  }
   let durationFrames = 0;
 
   for (const [trackIndex, track] of sequence.tracks.entries()) {
@@ -74,6 +100,10 @@ export function resolveSequencePlacements(
     });
     for (const placement of placements) {
       const { id: placementId, sequenceStartFrame } = placement;
+      if (placement.outputLevel !== undefined && !validLevels(placement.outputLevel)) {
+        issues.push({ code: "invalid-output-level", placementId });
+        canResolveLayout = false;
+      }
       const edges = ["leading", "trailing"] as const;
       const validTransitions = edges
         .map((edge) => [edge, placement[transitionFields[edge]]] as const)
@@ -143,6 +173,7 @@ export function resolveSequencePlacements(
       }
       durationFrames = Math.max(durationFrames, sequenceEndFrame);
       const resolved = {
+        placementId,
         trackIndex,
         sequenceStartFrame,
         sequenceEndFrame,

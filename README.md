@@ -324,6 +324,35 @@ playhead one sequence frame. The `[` and `]` keys nudge selected placements earl
 In Storybook, try **Assemble a rough cut** for single-track edits and **Rearrange a layered edit**
 for cross-track moves and deletion.
 
+#### Output level
+
+Open **Output level** and select a placement, or drag across the lane to select a
+range. Drag the line or use the Inspector to adjust gain from −60 to +6 dB.
+**Mute** silences the selection and **Unmute** restores its previous levels.
+Double-click to add a point. Drag a handle across a cut to move the ramp, or
+use the arrow keys to adjust time and gain. **Snap** applies to range selection
+and leaves point motion free. **Original** bypasses the correction for preview
+only. Switch back to **Corrected** to hear the output. Try both in the
+**Correct Output Level** story under **Pages / SequenceEditorPage**.
+
+A completed drag creates one undo step and emits one sequence change. Save the
+returned `Sequence` with each placement's optional `outputLevel`. Repeated uses
+of a clip have independent corrections. Each point stores linear `volume` (1 is
+unity, 0 is silence) and a signed `sourceFrameOffset` from the untrimmed clip's
+`sourceInFrame` at its native frame rate. Preserve the optional `extension`
+and `unmutedVolume` fields so ramps can cross cuts and mute remains reversible.
+
+For a waveform, supply `waveformPeaks` (absolute peaks from 0 to 1 sampled
+uniformly across the whole source) and `waveformDurationFrames` (native frames)
+on each `SequenceSource`. Level editing works without waveform data.
+
+Set `Sequence.outputAudioChannels` to the intended channel count (1–64,
+default 2). For example, use 4 to retain all four channels of a four-channel
+mix. The compiler converts the curve to output-frame keyframes in
+`CutList.audioMixing` and routes each channel to itself with the same gain.
+It omits mixing when the level stays at unity. Forward these routes to the
+renderer. The curve applies to the combined output, including during fades.
+
 ### VideoSelectionPage
 
 The main component for reviewing video content with AI-generated highlights, attentions, and transcription errors. Provides synchronized playback, timeline visualization, and clip selection.

@@ -75,6 +75,7 @@ import type {
   TimelinePlacementActivation,
 } from "./SequenceTimeline";
 import type { SequenceToolbarProps } from "./SequenceToolbar";
+import { useOutputLevel } from "./useOutputLevel";
 import { useSequenceHistory } from "./useSequenceHistory";
 import { useSequenceTransport } from "./useSequenceTransport";
 
@@ -170,12 +171,6 @@ export function useSequenceEditor({
     frameRate,
     durationFrames,
     playback: transport.isReversing ? "reverse" : transport.isPlaying ? "forward" : "paused",
-  };
-  const previewProps: SequencePreviewProps = {
-    ...snapshot,
-    media: hasValidInput ? { sequence, clips, sources } : undefined,
-    registerPreview: hasValidInput ? transport.registerPreview : undefined,
-    stoppedOnSound: transport.stoppedOn === 1,
   };
   const [selection, setSelection] = useState<readonly string[]>([]);
   const [inspectorPlacementId, setInspectorPlacementId] = useState<string>();
@@ -276,6 +271,25 @@ export function useSequenceEditor({
     selectedPlacements.find(({ placement }) => placement.id === inspectorPlacementId) ??
     selectedPlacements[0];
   const inspectedPlacement = inspectorTarget?.placement;
+  const level = useOutputLevel({
+    sequence,
+    clips,
+    frameRate,
+    committed: analysis.outputLevel,
+    enabled: hasValidInput && durationFrames > 0,
+    snap: snapEnabled,
+    placementId: inspectedPlacement?.id,
+    onInspect: () => setTransitionId(undefined),
+    getWorkingSequence,
+    commitEdit,
+  });
+  const previewProps: SequencePreviewProps = {
+    ...snapshot,
+    outputLevel: level.preview,
+    media: hasValidInput ? { sequence, clips, sources } : undefined,
+    registerPreview: hasValidInput ? transport.registerPreview : undefined,
+    stoppedOnSound: transport.stoppedOn === 1,
+  };
   // Keep a valid target as membership or host-supplied placements change.
   if (inspectorPlacementId !== inspectedPlacement?.id) {
     setInspectorPlacementId(inspectedPlacement?.id);
@@ -326,6 +340,7 @@ export function useSequenceEditor({
       : null;
 
   function selectPlacement(id: string | null, toggle: boolean) {
+    level.select(null);
     setBlockedTrackEdit(undefined);
     setTransitionConflict(false);
     setTransitionProblem(undefined);
@@ -350,6 +365,7 @@ export function useSequenceEditor({
   }
 
   function selectTransition(id: string) {
+    level.select(null);
     setBlockedTrackEdit(undefined);
     setTransitionConflict(false);
     setTransitionProblem(undefined);
@@ -626,6 +642,7 @@ export function useSequenceEditor({
   });
 
   const timelineProps: SequenceTimelineProps = {
+    outputLevel: level.controls,
     registerNavigation: hasValidInput ? registerNavigation : undefined,
     frameRate,
     playheadFrame: transport.playheadFrame,
@@ -853,6 +870,7 @@ export function useSequenceEditor({
   }
 
   const toolbarProps: SequenceToolbarProps = {
+    outputLevel: level.toolbar,
     navigation: hasValidInput ? navigation : undefined,
     transport: {
       ...snapshot,
@@ -923,6 +941,10 @@ export function useSequenceEditor({
   }
 
   const inspectorProps: SequenceInspectorProps = {
+    outputLevel:
+      !selectedTransition && level.controls
+        ? { controls: level.controls, frameRate, playheadFrame: transport.playheadFrame }
+        : undefined,
     inspection: selectedTransition
       ? {
           kind: "transition",
@@ -1001,6 +1023,7 @@ export function useSequenceEditor({
             selectedTracks: selectedTracks.map(({ track }) => track.label),
             inspectPlacement: (id) => {
               if (!selectedIds.includes(id)) return;
+              level.select(null);
               setInspectorPlacementId(id);
               setTransitionConflict(false);
             },

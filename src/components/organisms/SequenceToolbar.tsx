@@ -11,6 +11,7 @@ import {
 } from "@/components/molecules/SequenceTransportControls";
 
 export interface SequenceToolbarProps {
+  outputLevel?: { visible: boolean; bypassed: boolean; toggle: () => void; compare: () => void };
   transport: SequenceTransportControlsProps;
   splitAtPlayhead?: () => void;
   splitMode: boolean;
@@ -29,6 +30,7 @@ export interface SequenceToolbarProps {
 
 export default function SequenceToolbar({
   transport,
+  outputLevel,
   splitAtPlayhead,
   splitMode,
   toggleSplitMode,
@@ -65,6 +67,38 @@ export default function SequenceToolbar({
         >
           Snap
         </button>
+      )}
+      {outputLevel && (
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            aria-pressed={outputLevel.visible}
+            onClick={outputLevel.toggle}
+            className="rounded border px-3 py-1 text-sm aria-pressed:bg-teal-200 aria-pressed:text-teal-950"
+          >
+            Output level
+          </button>
+          {outputLevel.visible && (
+            <fieldset
+              className="flex overflow-hidden rounded border text-sm"
+              aria-label="Preview audio"
+            >
+              {["Original", "Corrected"].map((label, index) => (
+                <button
+                  type="button"
+                  key={label}
+                  aria-pressed={outputLevel.bypassed === (index === 0)}
+                  className="px-2 py-1 aria-pressed:bg-teal-800 aria-pressed:text-white"
+                  onClick={() => {
+                    if (outputLevel.bypassed !== (index === 0)) outputLevel.compare();
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </fieldset>
+          )}
+        </div>
       )}
       <SequenceEditButton onClick={undo}>Undo</SequenceEditButton>
       <SequenceEditButton onClick={redo}>Redo</SequenceEditButton>

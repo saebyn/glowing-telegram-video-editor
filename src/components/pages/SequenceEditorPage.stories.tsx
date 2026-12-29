@@ -209,7 +209,10 @@ function renderEditingHost({
     <SequenceEditorPage
       {...args}
       key={`${reopen}:${startWithoutTracks}`}
-      slots={{ ...args.slots, preview: omitPreview ? null : TransportOnlyPreview }}
+      slots={{
+        ...args.slots,
+        preview: omitPreview ? null : (args.slots?.preview ?? TransportOnlyPreview),
+      }}
       initialSequence={startWithoutTracks ? emptySequence : args.initialSequence}
       onSequenceChange={
         omitSequenceListener
@@ -238,3 +241,65 @@ function renderEditingHost({
     />
   );
 }
+
+// The local fixtures have constant-amplitude tones. The middle recording is
+// twice as loud. The opening and closing placements reuse the same material.
+export const CorrectOutputLevel: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          "Open Output level, select Lighthouse and play through the cuts. Compare Original and Corrected. Drag the line or a point, then undo. The middle placement has a −6 dB correction. The other two uses of the same clip can be adjusted independently.",
+      },
+    },
+  },
+  args: {
+    clips: [
+      { ...harbor, sourceInFrame: 0, sourceOutFrame: 240, sourceDurationFrames: 540 },
+      { ...lighthouse, sourceInFrame: 0, sourceOutFrame: 240, sourceDurationFrames: 240 },
+    ],
+    sources: {
+      "harbor-recording": {
+        ...harborSource,
+        mediaKind: "audio-video",
+        previewHlsUrl: "./preview-fixtures/composition.m3u8",
+        waveformPeaks: [0.125],
+        waveformDurationFrames: 540,
+      },
+      "lighthouse-recording": {
+        ...lighthouseSource,
+        mediaKind: "audio-video",
+        previewHlsUrl: "./preview-fixtures/markers.m3u8",
+        waveformPeaks: [0.25],
+        waveformDurationFrames: 240,
+      },
+    },
+    initialSequence: {
+      outputAudioChannels: 1,
+      tracks: [
+        {
+          id: "main",
+          label: "Main",
+          placements: [
+            { id: "opening", clipId: "harbor", sequenceStartFrame: 0 },
+            {
+              id: "louder",
+              clipId: "lighthouse",
+              sequenceStartFrame: 240,
+              outputLevel: [
+                { sourceFrameOffset: -20, volume: 1, extension: "leading" },
+                { sourceFrameOffset: 0, volume: 10 ** (-6 / 20) },
+                { sourceFrameOffset: 239, volume: 10 ** (-6 / 20) },
+                { sourceFrameOffset: 259, volume: 1, extension: "trailing" },
+              ],
+            },
+            { id: "closing", clipId: "harbor", sequenceStartFrame: 480 },
+          ],
+        },
+      ],
+    },
+    onSequenceChange: fn(),
+    onCutListResult: fn(),
+  },
+  render: (args) => renderEditingHost({ ...args, slots: { preview: SequencePreview } }),
+};
