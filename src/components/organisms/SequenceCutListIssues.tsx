@@ -8,6 +8,12 @@ function explainIssue(
   frameRate: FrameRate,
 ): { message: string; placementId?: string } | undefined {
   switch (issue.code) {
+    case "invalid-output-channels":
+      return { message: "Choose an output channel count from 1 to 64." };
+    case "invalid-output-level":
+      return {
+        message: `Placement ${issue.placementId} needs ordered level points with valid gains.`,
+      };
     case "empty-sequence":
       return { message: "The sequence has no output to compile." };
     case "invalid-project-frame-rate":

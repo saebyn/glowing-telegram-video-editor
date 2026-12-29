@@ -1,3 +1,4 @@
+import OutputLevelInspector, { type OutputLevelInspectorProps } from "./OutputLevelInspector";
 import { type ReactNode, useState } from "react";
 import { SequenceFrameForm } from "@/components/molecules/SequenceFrameForm";
 import type {
@@ -46,6 +47,7 @@ export interface TransitionPropertiesProps {
 }
 
 export interface SequenceInspectorProps {
+  outputLevel?: OutputLevelInspectorProps;
   inspection:
     | { kind: "empty"; canEdit: boolean }
     | {
@@ -292,7 +294,8 @@ function TransitionForm({
   );
 }
 
-export default function SequenceInspector({ inspection }: SequenceInspectorProps) {
+export default function SequenceInspector({ inspection, outputLevel }: SequenceInspectorProps) {
+  if (outputLevel) return <OutputLevelInspector {...outputLevel} />;
   return (
     <>
       <h2 className="mb-2 text-lg font-semibold">Inspector</h2>

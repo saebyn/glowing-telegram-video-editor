@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { SequencePreviewGate, SequencePreviewMedia, SequenceTransportSnapshot } from "@/types";
 import { framesToSeconds, secondsToFrame } from "@/utils/frames";
+import { resolveOutputLevel } from "@/utils/outputLevel";
 import { createPreviewReader } from "@/utils/previewReader";
 import { previewHeight, previewWidth } from "@/utils/previewRendition";
 import { createPreviewSound } from "@/utils/previewSound";
@@ -10,6 +11,8 @@ export interface SequencePreviewProps extends SequenceTransportSnapshot {
   readonly media?: SequencePreviewMedia;
   readonly registerPreview?: (preview: SequencePreviewGate) => () => void;
   readonly stoppedOnSound?: boolean;
+  /** Live sequence-frame gain for auditioning edits. Pass [] to bypass in Preview only. */
+  readonly outputLevel?: readonly { frame: number; volume: number }[];
 }
 
 export default function SequencePreview({
@@ -20,6 +23,7 @@ export default function SequencePreview({
   playback,
   registerPreview,
   stoppedOnSound,
+  outputLevel,
 }: SequencePreviewProps) {
   const reader = useRef<ReturnType<typeof createPreviewReader>>(null);
   const sound = useRef<ReturnType<typeof createPreviewSound>>(null);
@@ -36,6 +40,14 @@ export default function SequencePreview({
       sound.current = null;
     };
   }, []);
+
+  // Keep the mounted reader, playback clock and warmed decoder windows while dragging.
+  useLayoutEffect(() => {
+    sound.current?.setOutputLevel(
+      outputLevel ??
+        (sequence && clips ? resolveOutputLevel(sequence, clips, frameRate).points : []),
+    );
+  }, [outputLevel, sequence, clips, frameRate]);
 
   useLayoutEffect(() => {
     if (!sequence || !clips || !sources) return;

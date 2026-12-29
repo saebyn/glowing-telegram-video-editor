@@ -1,6 +1,7 @@
 import type { ClipPlacement, FrameRate, Sequence, VideoClip } from "@/types";
 import { getPlacementSourceRange } from "./clipPlacements";
 import { isValidFrameRate } from "./frames";
+import { splitOutputLevel } from "./outputLevel";
 
 function getSplitPoint(
   placement: ClipPlacement,
@@ -69,14 +70,19 @@ export function splitPlacementsAtPlayhead(
       const { clip, sourceSplitFrame } = split;
 
       const { transitionIn, transitionOut, ...placementWithoutTransitions } = placement;
+      const levels = placement.outputLevel?.length
+        ? splitOutputLevel(placement.outputLevel, sourceSplitFrame - clip.sourceInFrame)
+        : undefined;
       return [
         {
           ...placementWithoutTransitions,
+          ...(levels && { outputLevel: levels.left }),
           sourceOutOffsetFrames: sourceSplitFrame - clip.sourceOutFrame,
           ...(transitionIn && { transitionIn }),
         },
         {
           ...placementWithoutTransitions,
+          ...(levels && { outputLevel: levels.right }),
           id: allocatePlacementId(),
           sequenceStartFrame: playheadFrame,
           sourceInOffsetFrames: sourceSplitFrame - clip.sourceInFrame,

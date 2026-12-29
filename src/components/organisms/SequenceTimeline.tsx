@@ -1,3 +1,5 @@
+import OutputLevelLane from "./OutputLevelLane";
+import type { OutputLevelControls } from "./outputLevelControls";
 import {
   Timeline,
   type TimelineEditor,
@@ -156,6 +158,7 @@ export type TimelinePlacementActivation = {
 type Extension = Readonly<{ startFrame: number; endFrame: number }>;
 
 export type SequenceTimelineProps = SequenceTimelinePlacementProps & {
+  outputLevel?: OutputLevelControls;
   /** Register supported viewport actions while the Timeline is mounted. */
   registerNavigation?: (actions: SequenceTimelineNavigation) => () => void;
   durationFrames: number;
@@ -248,6 +251,7 @@ export default function SequenceTimeline(props: SequenceTimelineProps) {
 }
 
 function SequenceTimelineWidget({
+  outputLevel,
   registerNavigation,
   frameRate,
   playheadFrame,
@@ -1561,6 +1565,19 @@ function SequenceTimelineWidget({
           </p>
         )}
       </div>
+      {outputLevel && width > 0 && (
+        <OutputLevelLane
+          controls={outputLevel}
+          sources={sources}
+          frameRate={frameRate}
+          playheadFrame={playheadFrame}
+          durationFrames={durationFrames}
+          leftFrame={visibleLeftFrame}
+          width={width}
+          pixelsPerFrame={pixelsPerFrame}
+          onSeek={onSeek}
+        />
+      )}
       {/* Draft feedback must not add a page scrollbar and resize the timeline during a gesture. */}
       <div className="h-20 overflow-y-auto text-sm wrap-anywhere tabular-nums">
         {pasteDrop && (

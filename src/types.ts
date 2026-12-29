@@ -141,6 +141,10 @@ export interface CutListSource {
 
 /** Source media and presentation metadata supplied to the sequence editor. */
 export type SequenceSource = CutListSource & {
+  /** Absolute peaks from 0 to 1, uniformly spaced across the source. */
+  waveformPeaks?: readonly number[];
+  /** Length of the sampled source in native frames, required with waveformPeaks. */
+  waveformDurationFrames?: number;
   /** Optional frame thumbnails at zero-based positions on this source's native frame grid. */
   frameThumbnails?: readonly { sourceFrame: number; url: string }[];
 } & (
@@ -172,7 +176,29 @@ export type TransitionEditProblem =
   | { kind: "invalid-duration"; min: number; max?: number }
   | { kind: "conflict" | "locked" | "unavailable" };
 
+/** A linear gain keyed to content, independent of the placement's position. */
+export interface OutputLevelPoint {
+  /** Signed native frames from the untrimmed clip's sourceInFrame. */
+  sourceFrameOffset: number;
+  /** Zero silences the output. One leaves the original level unchanged. */
+  volume: number;
+  /** Previous gain retained by a reversible mute. */
+  unmutedVolume?: number;
+  /** A ramp that deliberately extends beyond the visible cut. */
+  extension?: "leading" | "trailing";
+}
+
+type LevelChange = number | "mute" | "restore";
+
+/** Edits use whole project frames. A range excludes its end. */
+export type OutputLevelEdit =
+  | { kind: "range"; start: number; end: number; volume: LevelChange }
+  | { kind: "point"; frame: number; toFrame?: number; volume?: LevelChange }
+  | { kind: "add" | "remove"; frame: number };
+
 export interface ClipPlacement {
+  /** Independent gain automation for this use of the clip. */
+  outputLevel?: readonly OutputLevelPoint[];
   id: string;
   clipId: string;
   sequenceStartFrame: number;
@@ -194,6 +220,8 @@ export interface SequenceTrack {
 }
 
 export interface Sequence {
+  /** Number of identity routes for authored gain. Defaults to stereo. */
+  outputAudioChannels?: number;
   /** Tracks in visual order, top first. */
   tracks: readonly SequenceTrack[];
 }
@@ -253,6 +281,8 @@ export interface SequencePreviewGate {
 
 /** Host inputs that prevent the editor from resolving placement geometry. */
 export type SequenceInputIssue =
+  | { code: "invalid-output-channels" }
+  | { code: "invalid-output-level"; placementId: string }
   | { code: "invalid-project-frame-rate"; frameRate: FrameRate }
   | { code: "missing-clip"; placementId: string; clipId: string }
   | {

@@ -30,6 +30,9 @@ export function copyPlacements(
           {
             placement: {
               ...placement,
+              ...(placement.outputLevel && {
+                outputLevel: placement.outputLevel.map((point) => ({ ...point })),
+              }),
               ...(placement.transitionIn && { transitionIn: { ...placement.transitionIn } }),
               ...(placement.transitionOut && { transitionOut: { ...placement.transitionOut } }),
             },
@@ -140,11 +143,19 @@ function evaluatePaste(
     }
     const sourceInOffsetFrames = range.sourceInFrame - clip.sourceInFrame;
     const sourceOutOffsetFrames = range.sourceOutFrame - clip.sourceOutFrame;
+    // If the pool was retrimmed after copying, keep each point on its original source frame.
+    const rebase = sourceInOffsetFrames - (placement.sourceInOffsetFrames ?? 0);
     proposals.push({
       preview: { trackId: track.id, clipId: placement.clipId, sequenceStartFrame, duration },
       placement: {
         ...placement,
         sequenceStartFrame,
+        ...(placement.outputLevel && {
+          outputLevel: placement.outputLevel.map((point) => ({
+            ...point,
+            sourceFrameOffset: point.sourceFrameOffset + rebase,
+          })),
+        }),
         ...(sourceInOffsetFrames !== 0 || placement.sourceInOffsetFrames !== undefined
           ? { sourceInOffsetFrames }
           : {}),
