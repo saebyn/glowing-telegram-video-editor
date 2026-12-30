@@ -13,13 +13,17 @@ const clips = [
   },
 ];
 const sources = { source: { s3Location: "source.mp4" } };
-const first = { id: "first", clipId: "clip", sequenceStartFrame: 0 };
+const first: ClipPlacement = {
+  id: "first",
+  clipId: "clip",
+  sequenceStartFrame: 0,
+  transitionOut: { id: "fade", kind: "fade", durationFrames: 4 },
+};
 const second: ClipPlacement = {
   id: "second",
   clipId: "clip",
   sequenceStartFrame: 30,
   sourceInOffsetFrames: 5,
-  transitionOut: { id: "fade", kind: "fade", durationFrames: 4 },
   outputLevel: [
     { sourceFrameOffset: 5, volume: 1 },
     { sourceFrameOffset: 10, volume: 1.5 },
@@ -37,11 +41,15 @@ function compile(placement: ClipPlacement, outputAudioChannels?: number) {
 }
 
 it.each([undefined, 1, 4])(
-  "projects each use onto output frames with %s configured channels",
+  "keeps levels on their output frames through a reveal fade with %s configured channels",
   (channels) => {
     const result = compile(second, channels);
     assert(result.ok);
-    expect(result.cutList.outputTrack[1].transitionOut).toEqual({ type: "fade", duration: 4 });
+    expect(result.cutList.inputMedia[0].sections).toStrictEqual([
+      { startFrame: 100, endFrame: 130 },
+      { startFrame: 101, endFrame: 130 },
+    ]);
+    expect(result.cutList.outputTrack[1].transitionIn).toEqual({ type: "fade", duration: 4 });
     const routes = result.cutList.audioMixing!;
     expect(routes).toHaveLength(channels ?? 2);
     for (const [channel, route] of routes.entries()) {

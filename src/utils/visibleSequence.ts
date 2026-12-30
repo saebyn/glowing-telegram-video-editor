@@ -1,4 +1,3 @@
-import type { CutList } from "@saebyn/glowing-telegram-types";
 import type {
   CutListIssue,
   CutListSource,
@@ -33,8 +32,6 @@ export type VisibleSpan = {
   start: number;
   end: number;
   placement: ResolvedPlacement;
-  transitionIn?: CutList["outputTrack"][number]["transitionIn"];
-  transitionOut?: CutList["outputTrack"][number]["transitionOut"];
 };
 
 export type ResolvedTransition = PlacementTransition & {

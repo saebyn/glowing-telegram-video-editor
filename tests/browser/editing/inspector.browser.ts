@@ -340,6 +340,10 @@ test("Inspector trims and fades apply only to the inspected placement in the sel
   });
   const cutWithFade: CutList = {
     ...cut,
+    inputMedia: [
+      { ...cut.inputMedia[0], sections: [{ startFrame: 114, endFrame: 264 }] },
+      cut.inputMedia[1],
+    ],
     outputTrack: [
       { mediaIndex: 0, sectionIndex: 0 },
       { mediaIndex: 1, sectionIndex: 0, transitionIn: { type: "fade", duration: 30 } },

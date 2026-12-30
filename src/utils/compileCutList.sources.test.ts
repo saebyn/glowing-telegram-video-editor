@@ -214,7 +214,7 @@ it.each(["", "  ", "archive/recording:42"])("preserves the opaque render referen
   });
 });
 
-it("compiles both placement fades without changing the output shape or loading presentation data", () => {
+it("compiles both placement fades as overlaps without loading presentation data", () => {
   const frameRate = { numerator: 30, denominator: 1 };
   const clips: readonly VideoClip[] = [
     {
@@ -235,9 +235,21 @@ it("compiles both placement fades without changing the output shape or loading p
             id: "opening",
             clipId: "harbor",
             sequenceStartFrame: 0,
+            sourceOutOffsetFrames: -10,
+          },
+          {
+            id: "middle",
+            clipId: "harbor",
+            sequenceStartFrame: 20,
             sourceInOffsetFrames: 10,
             transitionIn: { id: "entrance", kind: "fade", durationFrames: 5 },
             transitionOut: { id: "reveal", kind: "fade", durationFrames: 3 },
+          },
+          {
+            id: "closing",
+            clipId: "harbor",
+            sequenceStartFrame: 40,
+            sourceInOffsetFrames: 5,
           },
         ],
       },
@@ -259,15 +271,19 @@ it("compiles both placement fades without changing the output shape or loading p
     cutList: {
       version: "1.0.0",
       inputMedia: [
-        { s3Location: "s3://archive/harbor.mp4", sections: [{ startFrame: 30, endFrame: 50 }] },
+        {
+          s3Location: "s3://archive/harbor.mp4",
+          sections: [
+            { startFrame: 20, endFrame: 45 },
+            { startFrame: 30, endFrame: 50 },
+            { startFrame: 22, endFrame: 50 },
+          ],
+        },
       ],
       outputTrack: [
-        {
-          mediaIndex: 0,
-          sectionIndex: 0,
-          transitionIn: { type: "fade", duration: 5 },
-          transitionOut: { type: "fade", duration: 3 },
-        },
+        { mediaIndex: 0, sectionIndex: 0 },
+        { mediaIndex: 0, sectionIndex: 1, transitionIn: { type: "fade", duration: 5 } },
+        { mediaIndex: 0, sectionIndex: 2, transitionIn: { type: "fade", duration: 3 } },
       ],
     },
   };

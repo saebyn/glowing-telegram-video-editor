@@ -414,6 +414,15 @@ test("a replacement Timeline previews and resizes either transition kind by ID",
   const preview = timeline.getByRole("status", { name: "Transition resize preview" });
   await expect(timeline).toBeVisible({ timeout: 20_000 });
 
+  // The opening fade has no preceding source, and Bridge has no known footage
+  // after its trim to cover the end of the closing dissolve.
+  const unavailable = {
+    ok: false,
+    issues: [
+      { code: "fade-gap", transitionId: "opening-fade" },
+      { code: "unsupported-dissolve", transitionId: "closing-dissolve" },
+    ],
+  };
   await choice.selectOption({ label: "Fade — opening" });
   await duration.fill("12");
   await timeline.getByRole("button", { name: "Preview resize" }).click();
@@ -447,9 +456,7 @@ test("a replacement Timeline previews and resizes either transition kind by ID",
         ],
       },
     ],
-    cutListResults: [
-      { ok: false, issues: [{ code: "unsupported-dissolve", transitionId: "closing-dissolve" }] },
-    ],
+    cutListResults: [unavailable],
   });
 
   const afterFade = await emissions();
@@ -471,10 +478,7 @@ test("a replacement Timeline previews and resizes either transition kind by ID",
         transitionIn: { id: "closing-dissolve", kind: "dissolve", durationFrames: 9 },
       },
     ]);
-  expect((await emissions()).cutListResults).toEqual([
-    ...afterFade.cutListResults,
-    { ok: false, issues: [{ code: "unsupported-dissolve", transitionId: "closing-dissolve" }] },
-  ]);
+  expect((await emissions()).cutListResults).toEqual([...afterFade.cutListResults, unavailable]);
 });
 
 test("a replacement Timeline release honors a lock committed after pointerdown", async ({

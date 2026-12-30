@@ -11,6 +11,8 @@ import {
   roughCutStoryId,
   straightCutArgs,
 } from "../harness";
+import { harborToLighthouse } from "./expected";
+
 const straightCut: Sequence = {
   tracks: [
     {
@@ -23,16 +25,6 @@ const straightCut: Sequence = {
     },
   ],
 };
-const inputMedia: CutList["inputMedia"] = [
-  {
-    s3Location: "s3://sequence-fixtures/harbor.mp4",
-    sections: [{ startFrame: 114, endFrame: 234 }],
-  },
-  {
-    s3Location: "s3://sequence-fixtures/lighthouse.mp4",
-    sections: [{ startFrame: 501, endFrame: 621 }],
-  },
-];
 
 const paddedStraightCut: Sequence = {
   ...straightCut,
@@ -72,17 +64,10 @@ test("the Inspector edits an entry fade on a track between empty tracks", async 
   Object.assign(next.tracks[1].placements[1], {
     transitionIn: { id, kind: "fade", durationFrames: 24 },
   });
-  const cutList: CutList = {
-    version: "1.0.0",
-    inputMedia,
-    outputTrack: [
-      { mediaIndex: 0, sectionIndex: 0 },
-      { mediaIndex: 1, sectionIndex: 0, transitionIn: { type: "fade", duration: 24 } },
-    ],
-  };
+  const output = harborToLighthouse({ harborEnd: 258, lighthouseStart: 501, duration: 24 });
   await expect.poll(emissions).toStrictEqual({
     sequences: [...initial.sequences, next],
-    cutListResults: [...initial.cutListResults, compiled(cutList)],
+    cutListResults: [...initial.cutListResults, output],
   });
 });
 
@@ -175,17 +160,8 @@ test("a timeline reveal grip edits a placement on a track between empty tracks",
   Object.assign(next.tracks[1].placements[0], {
     transitionOut: { id: "harbor-reveal", kind: "fade", durationFrames: 30 },
   });
-  const cutList: CutList = {
-    version: "1.0.0",
-    inputMedia,
-    outputTrack: [
-      { mediaIndex: 0, sectionIndex: 0, transitionOut: { type: "fade", duration: 30 } },
-      { mediaIndex: 1, sectionIndex: 0 },
-    ],
-  };
-  await expect
-    .poll(emissions)
-    .toStrictEqual({ sequences: [next], cutListResults: [compiled(cutList)] });
+  const output = harborToLighthouse({ harborEnd: 234, lighthouseStart: 471, duration: 30 });
+  await expect.poll(emissions).toStrictEqual({ sequences: [next], cutListResults: [output] });
 });
 
 test("the Inspector authors a reveal to the lower track in a layered edit", async ({ page }) => {
@@ -205,12 +181,12 @@ test("the Inspector authors a reveal to the lower track in a layered edit", asyn
       },
       {
         s3Location: "s3://sequence-fixtures/harbor.mp4",
-        sections: [{ startFrame: 174, endFrame: 354 }],
+        sections: [{ startFrame: 144, endFrame: 354 }],
       },
     ],
     outputTrack: [
-      { mediaIndex: 0, sectionIndex: 0, transitionOut: { type: "fade", duration: 30 } },
-      { mediaIndex: 1, sectionIndex: 0 },
+      { mediaIndex: 0, sectionIndex: 0 },
+      { mediaIndex: 1, sectionIndex: 0, transitionIn: { type: "fade", duration: 30 } },
     ],
   };
   await expect.poll(emissions).toEqual({
@@ -359,7 +335,11 @@ test("opening a gap preserves both adjoining fades and reports their missing con
     ],
     cutListResults: [blockedOutput],
   });
-  await expect(page.getByText("CutList unavailable: an authored fade meets a gap.")).toBeVisible();
+  await expect(
+    page.getByText(
+      "CutList unavailable: the full fade needs recorded footage on both sides of the cut.",
+    ),
+  ).toBeVisible();
 });
 
 test("nudging two fades onto the same cut preserves both and reports an output conflict", async ({
@@ -483,17 +463,8 @@ test("dragging Lighthouse's entry handle previews 30 frames and commits once wit
   Object.assign(next.tracks[0].placements[1], {
     transitionIn: { id: "lighthouse-entry", kind: "fade", durationFrames: 30 },
   });
-  const cutList: CutList = {
-    version: "1.0.0",
-    inputMedia,
-    outputTrack: [
-      { mediaIndex: 0, sectionIndex: 0 },
-      { mediaIndex: 1, sectionIndex: 0, transitionIn: { type: "fade", duration: 30 } },
-    ],
-  };
-  await expect
-    .poll(emissions)
-    .toStrictEqual({ sequences: [next], cutListResults: [compiled(cutList)] });
+  const output = harborToLighthouse({ harborEnd: 264, lighthouseStart: 501, duration: 30 });
+  await expect.poll(emissions).toStrictEqual({ sequences: [next], cutListResults: [output] });
   await expect(harbor).toHaveAttribute("aria-pressed", "true");
   await expect(lighthouse).toHaveAttribute("aria-pressed", "false");
   await expect(indicator).toBeVisible();
@@ -544,22 +515,10 @@ test("Harbor's separate reveal handle previews 48 frames from the trailing edge 
     transitionIn: { id: "harbor-entry", kind: "fade", durationFrames: 12 },
     transitionOut: { id: "harbor-reveal", kind: "fade", durationFrames: 48 },
   });
-  const cutList: CutList = {
-    version: "1.0.0",
-    inputMedia,
-    outputTrack: [
-      {
-        mediaIndex: 0,
-        sectionIndex: 0,
-        transitionIn: { type: "fade", duration: 12 },
-        transitionOut: { type: "fade", duration: 48 },
-      },
-      { mediaIndex: 1, sectionIndex: 0 },
-    ],
-  };
-  await expect
-    .poll(emissions)
-    .toStrictEqual({ sequences: [next], cutListResults: [compiled(cutList)] });
+  await expect.poll(emissions).toStrictEqual({
+    sequences: [next],
+    cutListResults: [{ ok: false, issues: [{ code: "fade-gap", transitionId: "harbor-entry" }] }],
+  });
   await edgeAction(page, "End", "Inspect transition").click();
   await expect(page.getByLabel("Duration (sequence frames)")).toHaveValue("48");
   await expect(page.getByText("Edge: End", { exact: true })).toBeVisible();
@@ -724,11 +683,15 @@ test("adjacent fades leave both handles usable, but a resize cannot make them co
   await expect(page.getByText("48 sequence frames", { exact: true })).toBeVisible();
   const initial = (await emissions())!;
   expect(initial.cutListResults).toHaveLength(4);
-  expect(initial.cutListResults[3]).toHaveProperty("ok", true);
   const { transitionIn, transitionOut } = initial.sequences[3].tracks[0].placements[0];
   expect(transitionIn?.id).toEqual(expect.stringMatching(/\S/));
   expect(transitionOut?.id).toEqual(expect.stringMatching(/\S/));
   expect(transitionIn?.id).not.toBe(transitionOut?.id);
+  // Only the opening edge lacks a neighbor. The two fades touch without conflicting.
+  expect(initial.cutListResults[3]).toEqual({
+    ok: false,
+    issues: [{ code: "fade-gap", transitionId: transitionIn?.id }],
+  });
 
   // At 72 + 48 = 120, the handles share a sequence position, not a hit target.
   // Extending just the entry by 18 frames makes the fade regions intersect.

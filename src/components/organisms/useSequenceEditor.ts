@@ -97,9 +97,9 @@ export interface UseSequenceEditorOptions {
 const transitionOutputMessages: Partial<Record<CutListIssue["code"], string>> = {
   "fade-overlap": "CutList unavailable: authored fades overlap or compete at the same cut.",
   "fade-interrupted": "CutList unavailable: an authored fade crosses a visible cut.",
-  "fade-gap":
-    "CutList unavailable: an authored fade meets a gap. The missing side contributes black picture and silence.",
-  "unsupported-dissolve": "CutList unavailable: the format cannot represent a dissolve.",
+  "fade-gap": "CutList unavailable: the full fade needs recorded footage on both sides of the cut.",
+  "unsupported-dissolve":
+    "CutList unavailable: the full dissolve needs recorded footage on both sides of the cut.",
   "dissolve-conflict": "CutList unavailable: a dissolve competes with another transition.",
   "dissolve-interrupted": "CutList unavailable: a visible cut interrupts a dissolve.",
   "dissolve-gap":

@@ -28,6 +28,7 @@ const clips: readonly VideoClip[] = [
     sourceId: "source-b",
     sourceInFrame: 500,
     sourceOutFrame: 520,
+    sourceDurationFrames: 580,
     sourceFrameRate: frameRate,
   },
 ];
@@ -236,6 +237,24 @@ it("does not count continuous same-source split pieces as an interruption", () =
     ok: false,
     issues: [{ code: "unsupported-dissolve", transitionId: "dissolve" }],
   });
+  // The last two frames of A alone cannot cover the four frames before the cut.
+  // With five recorded frames past the trim, both pieces can play as one section.
+  const withTail = [{ ...clips[0], sourceDurationFrames: 205 }, clips[1]];
+  expect(compileCutList(sequence, withTail, sources, frameRate)).toStrictEqual({
+    ok: true,
+    issues: [],
+    cutList: {
+      version: "1.0.0",
+      inputMedia: [
+        { s3Location: "s3://media/a.mp4", sections: [{ startFrame: 100, endFrame: 205 }] },
+        { s3Location: "s3://media/b.mp4", sections: [{ startFrame: 496, endFrame: 520 }] },
+      ],
+      outputTrack: [
+        { mediaIndex: 0, sectionIndex: 0 },
+        { mediaIndex: 1, sectionIndex: 0, transitionIn: { type: "fade", duration: 9 } },
+      ],
+    },
+  });
   const withMissingSource: Sequence = {
     tracks: [
       ...interrupted.tracks,
@@ -302,7 +321,7 @@ it("uses the upper placement during overlap and resumes the lower source in sequ
   });
 });
 
-it("keeps a reveal fade on the upper section before the lower source resumes", () => {
+it("starts the resumed lower source early for an upper placement's reveal fade", () => {
   const sequence: Sequence = {
     tracks: [
       {
@@ -331,7 +350,7 @@ it("keeps a reveal fade on the upper section before the lower source resumes", (
         s3Location: "s3://media/a.mp4",
         sections: [
           { startFrame: 100, endFrame: 140 },
-          { startFrame: 160, endFrame: 200 },
+          { startFrame: 150, endFrame: 200 },
         ],
       },
       {
@@ -341,8 +360,8 @@ it("keeps a reveal fade on the upper section before the lower source resumes", (
     ],
     outputTrack: [
       { mediaIndex: 0, sectionIndex: 0 },
-      { mediaIndex: 1, sectionIndex: 0, transitionOut: { type: "fade", duration: 10 } },
-      { mediaIndex: 0, sectionIndex: 1 },
+      { mediaIndex: 1, sectionIndex: 0 },
+      { mediaIndex: 0, sectionIndex: 1, transitionIn: { type: "fade", duration: 10 } },
     ],
   };
 
@@ -402,14 +421,14 @@ it("follows a reveal with the uppermost placement starting at the same boundary"
         s3Location: "s3://media/b.mp4",
         sections: [
           { startFrame: 500, endFrame: 520 },
-          { startFrame: 505, endFrame: 525 },
+          { startFrame: 495, endFrame: 525 },
         ],
       },
     ],
     outputTrack: [
       { mediaIndex: 0, sectionIndex: 0 },
-      { mediaIndex: 1, sectionIndex: 0, transitionOut: { type: "fade", duration: 10 } },
-      { mediaIndex: 1, sectionIndex: 1 },
+      { mediaIndex: 1, sectionIndex: 0 },
+      { mediaIndex: 1, sectionIndex: 1, transitionIn: { type: "fade", duration: 10 } },
       { mediaIndex: 0, sectionIndex: 1 },
     ],
   };
@@ -421,7 +440,7 @@ it("follows a reveal with the uppermost placement starting at the same boundary"
   });
 });
 
-it("attaches an entry and a reveal fade to the distinct fragments containing their edges", () => {
+it("overlaps only the neighbors of the fragments containing the entry and reveal edges", () => {
   const sequence: Sequence = {
     tracks: [
       {
@@ -455,9 +474,9 @@ it("attaches an entry and a reveal fade to the distinct fragments containing the
       {
         s3Location: "s3://media/b.mp4",
         sections: [
+          { startFrame: 500, endFrame: 540 },
           { startFrame: 500, endFrame: 520 },
-          { startFrame: 500, endFrame: 520 },
-          { startFrame: 500, endFrame: 520 },
+          { startFrame: 480, endFrame: 520 },
         ],
       },
       {
@@ -472,8 +491,8 @@ it("attaches an entry and a reveal fade to the distinct fragments containing the
       { mediaIndex: 0, sectionIndex: 0 },
       { mediaIndex: 1, sectionIndex: 0, transitionIn: { type: "fade", duration: 20 } },
       { mediaIndex: 0, sectionIndex: 1 },
-      { mediaIndex: 1, sectionIndex: 1, transitionOut: { type: "fade", duration: 20 } },
-      { mediaIndex: 0, sectionIndex: 2 },
+      { mediaIndex: 1, sectionIndex: 1 },
+      { mediaIndex: 0, sectionIndex: 2, transitionIn: { type: "fade", duration: 20 } },
     ],
   };
 
@@ -642,7 +661,8 @@ it("rejects visible fades that claim the same cut without overlapping in time", 
   };
 
   // The reveal covers [98, 100); the entry covers [100, 102).
-  expect(compileCutList(sequence, clips, sources, frameRate)).toStrictEqual({
+  const withTail = [{ ...clips[0], sourceDurationFrames: 202 }, clips[1]];
+  expect(compileCutList(sequence, withTail, sources, frameRate)).toStrictEqual({
     ok: false,
     issues: [{ code: "fade-overlap", transitionId: "incoming-entry" }],
   });
@@ -735,7 +755,7 @@ it("does not count a fully covered reveal against a visible entry at the same cu
         {
           s3Location: "s3://media/b.mp4",
           sections: [
-            { startFrame: 500, endFrame: 520 },
+            { startFrame: 500, endFrame: 522 },
             { startFrame: 500, endFrame: 520 },
           ],
         },
@@ -749,48 +769,54 @@ it("does not count a fully covered reveal against a visible entry at the same cu
   });
 });
 
-it("compiles the same entry and reveal fades with or without empty tracks above and below", () => {
-  const main = {
-    id: "main",
-    label: "Main",
-    placements: [
+function withFadeNeighbors(entryDuration: number, revealDuration: number): Sequence {
+  return {
+    tracks: [
       {
-        id: "placement-a",
-        clipId: "a",
-        sequenceStartFrame: 0,
-        transitionIn: fade("a-entry", 5),
-        transitionOut: fade("a-reveal", 15),
-      },
-      {
-        id: "placement-b",
-        clipId: "b",
-        sequenceStartFrame: 100,
+        id: "main",
+        label: "Main",
+        placements: [
+          { id: "before", clipId: "b", sequenceStartFrame: 0 },
+          {
+            id: "placement-a",
+            clipId: "a",
+            sequenceStartFrame: 20,
+            transitionIn: fade("a-entry", entryDuration),
+            transitionOut: fade("a-reveal", revealDuration),
+          },
+          { id: "after", clipId: "b", sequenceStartFrame: 120 },
+        ],
       },
     ],
   };
-  const sequence: Sequence = { tracks: [main] };
+}
+
+it("compiles the same entry and reveal fades with or without empty tracks above and below", () => {
+  const sequence = withFadeNeighbors(5, 15);
   const padded: Sequence = {
     ...sequence,
     tracks: [
       { id: "upper", label: "Upper", placements: [] },
-      main,
+      ...sequence.tracks,
       { id: "lower", label: "Lower", placements: [] },
     ],
   };
   const expected: CutList = {
     version: "1.0.0",
     inputMedia: [
+      {
+        s3Location: "s3://media/b.mp4",
+        sections: [
+          { startFrame: 500, endFrame: 525 },
+          { startFrame: 485, endFrame: 520 },
+        ],
+      },
       { s3Location: "s3://media/a.mp4", sections: [{ startFrame: 100, endFrame: 200 }] },
-      { s3Location: "s3://media/b.mp4", sections: [{ startFrame: 500, endFrame: 520 }] },
     ],
     outputTrack: [
-      {
-        mediaIndex: 0,
-        sectionIndex: 0,
-        transitionIn: { type: "fade", duration: 5 },
-        transitionOut: { type: "fade", duration: 15 },
-      },
-      { mediaIndex: 1, sectionIndex: 0 },
+      { mediaIndex: 0, sectionIndex: 0 },
+      { mediaIndex: 1, sectionIndex: 0, transitionIn: { type: "fade", duration: 5 } },
+      { mediaIndex: 0, sectionIndex: 1, transitionIn: { type: "fade", duration: 15 } },
     ],
   };
 
@@ -1138,60 +1164,31 @@ it("rejects an entry fade when the visible leading fragment is shorter than the 
 });
 
 it("does not compile entry and reveal fades whose regions intersect", () => {
-  const sequence: Sequence = {
-    tracks: [
-      {
-        id: "main",
-        label: "Main",
-        placements: [
-          {
-            id: "placement-a",
-            clipId: "a",
-            sequenceStartFrame: 0,
-            transitionIn: fade("long-entry", 60),
-            transitionOut: fade("long-reveal", 50),
-          },
-        ],
-      },
-    ],
-  };
-
+  const sequence = withFadeNeighbors(60, 50);
   expect(compileCutList(sequence, clips, sources, frameRate)).toStrictEqual({
     ok: false,
-    issues: [{ code: "fade-overlap", transitionId: "long-reveal" }],
+    issues: [{ code: "fade-overlap", transitionId: "a-reveal" }],
   });
 });
 
 it("retains entry and reveal fades that meet without intersecting", () => {
-  const sequence: Sequence = {
-    tracks: [
-      {
-        id: "main",
-        label: "Main",
-        placements: [
-          {
-            id: "placement-a",
-            clipId: "a",
-            sequenceStartFrame: 0,
-            transitionIn: fade("a-entry", 40),
-            transitionOut: fade("a-reveal", 60),
-          },
-        ],
-      },
-    ],
-  };
+  const sequence = withFadeNeighbors(40, 60);
   const expected: CutList = {
     version: "1.0.0",
     inputMedia: [
+      {
+        s3Location: "s3://media/b.mp4",
+        sections: [
+          { startFrame: 500, endFrame: 560 },
+          { startFrame: 440, endFrame: 520 },
+        ],
+      },
       { s3Location: "s3://media/a.mp4", sections: [{ startFrame: 100, endFrame: 200 }] },
     ],
     outputTrack: [
-      {
-        mediaIndex: 0,
-        sectionIndex: 0,
-        transitionIn: { type: "fade", duration: 40 },
-        transitionOut: { type: "fade", duration: 60 },
-      },
+      { mediaIndex: 0, sectionIndex: 0 },
+      { mediaIndex: 1, sectionIndex: 0, transitionIn: { type: "fade", duration: 40 } },
+      { mediaIndex: 0, sectionIndex: 1, transitionIn: { type: "fade", duration: 60 } },
     ],
   };
 
