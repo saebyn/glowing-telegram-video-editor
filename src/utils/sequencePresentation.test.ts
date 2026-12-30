@@ -23,6 +23,52 @@ function source(
   return { s3Location: `s3://media/${id}`, previewHlsUrl: `/${id}.m3u8`, mediaKind };
 }
 
+test("overlay pictures follow their own trims without replacing picture or contributing sound", () => {
+  const sequence: Sequence = {
+    tracks: [
+      {
+        id: "overlays",
+        label: "Graphics",
+        kind: "overlay",
+        placements: [
+          { id: "mark", clipId: "mark", sequenceStartFrame: 1, sourceInOffsetFrames: 2 },
+          { id: "still", clipId: "still", sequenceStartFrame: 4 },
+        ],
+      },
+      {
+        id: "base",
+        label: "Base",
+        placements: [{ id: "base", clipId: "base", sequenceStartFrame: 2 }],
+      },
+    ],
+  };
+  const clips = [clip("mark", 8, 16, 20), clip("still", 0, 20), clip("base", 0, 5)];
+  const sources = {
+    mark: { ...source("mark"), background: "colorkey" as const },
+    still: { s3Location: "still", previewImageUrl: "mark.png" },
+    base: source("base"),
+  };
+  const { at, durationFrames } = createSequencePresentation(sequence, clips, sources, projectRate);
+  expect(durationFrames).toBe(7);
+  expect(at(0)).toEqual({ picture: [], sound: [] });
+  expect(at(1)).toEqual({
+    picture: [{ sourceId: "mark", time: 0.5, weight: 1, overlay: "colorkey" }],
+    sound: [],
+  });
+  const base = { sourceId: "base", time: 0.1, weight: 1 };
+  expect(at(3)).toEqual({
+    picture: [base, { sourceId: "mark", time: 0.7, weight: 1, overlay: "colorkey" }],
+    sound: [base],
+  });
+  expect(at(4).picture[1]).toEqual({ sourceId: "still", time: 0, weight: 1, overlay: "alpha" });
+  expect(at(7)).toEqual({ picture: [], sound: [] });
+
+  const moved = { tracks: sequence.tracks.map((track) => ({ ...track, kind: "video" as const })) };
+  const normal = createSequencePresentation(moved, clips, sources, projectRate);
+  const mark = { sourceId: "mark", time: 0.7, weight: 1 };
+  expect(normal.at(3)).toEqual({ picture: [mark], sound: [mark] });
+});
+
 test("resuming a covered mixed-rate placement samples its trimmed source range by elapsed time", () => {
   const sequence: Sequence = {
     tracks: [

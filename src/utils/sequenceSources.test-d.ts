@@ -12,7 +12,25 @@ import type {
 } from "@/index";
 
 type SparseRecord<T> = Readonly<Partial<Record<string, T>>>;
-expectTypeOf<CutListSource>().toEqualTypeOf<{ s3Location: string }>();
+expectTypeOf<{ s3Location: string }>().toExtend<CutListSource>();
+expectTypeOf<
+  CutListSource & { previewImageUrl: string; mediaKind: "video-only" }
+>().toExtend<SequenceSource>();
+expectTypeOf<{
+  s3Location: string;
+  previewVideoUrl: string;
+  background: "colorkey";
+}>().toExtend<SequenceSource>();
+expectTypeOf<{
+  s3Location: string;
+  previewImageUrl: string;
+  previewHlsUrl: string;
+}>().not.toExtend<SequenceSource>();
+expectTypeOf<{
+  s3Location: string;
+  previewImageUrl: string;
+  mediaKind: "audio-only";
+}>().not.toExtend<SequenceSource>();
 expectTypeOf<"id">().not.toExtend<keyof SequenceSource>();
 expectTypeOf<Parameters<typeof compileCutList>[2]>().toEqualTypeOf<SparseRecord<CutListSource>>();
 

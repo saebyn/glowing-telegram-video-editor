@@ -137,6 +137,10 @@ export type SourcesById<T> = Readonly<Partial<Record<string, T>>>;
 /** Renderable media location supplied by the host, separate from a clip's source range. */
 export interface CutListSource {
   s3Location: string;
+  /** Only applied on the overlay track. Omit to keep the source's own alpha. */
+  background?: "colorkey";
+  /** Known audio-only sources cannot supply an overlay picture. */
+  mediaKind?: MediaKind;
 }
 
 /** Source media and presentation metadata supplied to the sequence editor. */
@@ -148,12 +152,33 @@ export type SequenceSource = CutListSource & {
   /** Optional frame thumbnails at zero-based positions on this source's native frame grid. */
   frameThumbnails?: readonly { sourceFrame: number; url: string }[];
 } & (
-    | { mediaKind: "audio-only"; previewHlsUrl?: string }
+    | {
+        mediaKind: "audio-only";
+        previewHlsUrl?: string;
+        previewImageUrl?: never;
+        previewVideoUrl?: never;
+      }
     | {
         /** When omitted, the editor treats the media kind as unknown. */
         mediaKind?: Exclude<MediaKind, "audio-only">;
         /** Direct HLS media playlist with the same time zero and elapsed times as the render source. */
         previewHlsUrl: string;
+        previewImageUrl?: never;
+        previewVideoUrl?: never;
+      }
+    | {
+        /** A still held over the clip's source range. Supply timed media for export. */
+        previewImageUrl: string;
+        mediaKind?: "video-only";
+        previewHlsUrl?: never;
+        previewVideoUrl?: never;
+      }
+    | {
+        /** A seekable video file, for example a WebM rendition with transparency. */
+        previewVideoUrl: string;
+        mediaKind?: Exclude<MediaKind, "audio-only">;
+        previewHlsUrl?: never;
+        previewImageUrl?: never;
       }
   );
 
@@ -214,6 +239,8 @@ export interface ClipPlacement {
 export interface SequenceTrack {
   id: string;
   label: string;
+  /** Defaults to video. A sequence may contain one picture-only overlay track. */
+  kind?: "video" | "overlay";
   /** Protects placement edits without changing this track's output. */
   locked?: boolean;
   placements: readonly ClipPlacement[];
@@ -222,7 +249,7 @@ export interface SequenceTrack {
 export interface Sequence {
   /** Number of identity routes for authored gain. Defaults to stereo. */
   outputAudioChannels?: number;
-  /** Tracks in visual order, top first. */
+  /** Video tracks in priority order, top first. An overlay composites above them all. */
   tracks: readonly SequenceTrack[];
 }
 
@@ -281,6 +308,7 @@ export interface SequencePreviewGate {
 
 /** Host inputs that prevent the editor from resolving placement geometry. */
 export type SequenceInputIssue =
+  | { code: "multiple-overlay-tracks" }
   | { code: "invalid-output-channels" }
   | { code: "invalid-output-level"; placementId: string }
   | { code: "invalid-project-frame-rate"; frameRate: FrameRate }
@@ -301,6 +329,7 @@ export type SequenceInputIssue =
 
 export type CutListIssue =
   | SequenceInputIssue
+  | { code: "audio-only-overlay"; placementId: string }
   | { code: "empty-sequence" }
   /** Zero-based sequence-frame range, with an exclusive end. */
   | { code: "sequence-gap"; startFrame: number; endFrame: number }

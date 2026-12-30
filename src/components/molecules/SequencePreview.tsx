@@ -141,8 +141,9 @@ export default function SequencePreview({
           setMessage("Undefined transition");
           return;
         }
-        context.globalCompositeOperation = "lighter";
-        for (const { picture, weight } of result.picture) {
+        for (const { picture, weight, overlay } of result.picture) {
+          // Add weighted transition pictures first, then composite the overlay once.
+          context.globalCompositeOperation = overlay ? "source-over" : "lighter";
           context.globalAlpha = weight;
           context.drawImage(picture, 0, 0);
         }

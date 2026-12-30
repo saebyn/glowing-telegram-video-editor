@@ -541,6 +541,69 @@ function dissolveSamples(pictureIn: string, soundIn: string) {
   };
 }
 
+test("a frame waits for its overlay even during independent picture and sound dissolves", async () => {
+  const main = staggeredDissolves(false);
+  const logo = {
+    id: "logo",
+    sourceId: "logo",
+    sourceFrameRate: projectRate,
+    sourceInFrame: 0,
+    sourceOutFrame: 2,
+  };
+  const media: SequencePreviewMedia = {
+    sources: {
+      ...main.sources,
+      logo: { s3Location: "logo", previewVideoUrl: "/logo.webm", mediaKind: "audio-video" },
+    },
+    clips: [...main.clips, logo],
+    sequence: {
+      tracks: [
+        {
+          id: "graphics",
+          label: "Graphics",
+          kind: "overlay",
+          placements: [{ id: "logo", clipId: "logo", sequenceStartFrame: 9 }],
+        },
+        ...main.sequence.tracks,
+      ],
+    },
+  };
+  const started = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const decoder = controlledDecoder({
+    kinds: { ...soundKinds, "/logo.webm": "audio-video" },
+    beforeRead(renditionUrl, channel) {
+      if (renditionUrl !== "/logo.webm") return;
+      expect(channel).toBe("picture");
+      started.resolve();
+      return finish.promise;
+    },
+  });
+  const reader = createPreviewReader(media, projectRate, decoder.open);
+  try {
+    const frame = reader.prepare(10, true, "current");
+    await started.promise;
+    expect(frame.state).toBe("loading");
+    finish.resolve();
+    const mainSamples = dissolveSamples("picture-in", "sound-in");
+    await expect(frame.value).resolves.toMatchObject({
+      picture: [
+        ...mainSamples.picture,
+        { picture: { dataset: { url: "/logo.webm", time: "0.1" } }, weight: 1, overlay: "alpha" },
+      ],
+      sound: mainSamples.sound,
+    });
+    expect(decoder.peak).toBe(5);
+    await expect(reader.prepare(11, false).value).resolves.toMatchObject({
+      picture: [{ weight: expect.any(Number) }, { weight: expect.any(Number) }],
+      sound: [],
+    });
+  } finally {
+    finish.resolve();
+    reader.dispose();
+  }
+});
+
 test("separate picture and sound dissolves keep four reads live while a fifth rendition waits", async () => {
   const started = Promise.withResolvers<void>();
   const finish = Promise.withResolvers<void>();

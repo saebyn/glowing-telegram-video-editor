@@ -22,6 +22,7 @@ export interface SequenceToolbarProps {
   redo?: () => void;
   deleteSelection?: () => void;
   addTrack?: () => void;
+  addOverlayTrack?: () => void;
   renameTrack?: RenameSequenceTrackProps;
   navigation?: SequenceTimelineNavigation;
   /** Layout action controls supplied by the default page or a host layout. */
@@ -40,6 +41,7 @@ export default function SequenceToolbar({
   redo,
   deleteSelection,
   addTrack,
+  addOverlayTrack,
   renameTrack,
   navigation,
   paneToggles,
@@ -104,6 +106,7 @@ export default function SequenceToolbar({
       <SequenceEditButton onClick={redo}>Redo</SequenceEditButton>
       <SequenceEditButton onClick={deleteSelection}>Delete</SequenceEditButton>
       {addTrack && <AddSequenceTrack onAddTrack={addTrack} />}
+      {addOverlayTrack && <AddSequenceTrack kind="overlay" onAddTrack={addOverlayTrack} />}
       {renameTrack && <RenameSequenceTrack {...renameTrack} />}
       {navigation && (
         <>

@@ -9,12 +9,14 @@ import type {
 import { getDissolveWindow } from "./dissolveWindow";
 import { framesToSeconds } from "./frames";
 import { getSource } from "./sourcesById";
-import { resolveSequencePlacements } from "./visibleSequence";
+import { resolveSequencePlacements, type ResolvedPlacement } from "./visibleSequence";
 
 export interface PreviewSample {
   sourceId: string;
   time: number;
   weight: number;
+  /** Draw this picture over the finished main frame, including any transition. */
+  overlay?: "alpha" | "colorkey";
   endWeight?: number;
   /** Limit a sound block to recorded material if the source ends during the frame. */
   length?: number;
@@ -41,28 +43,31 @@ function resolveContributions(
   const { geometry } = resolveSequencePlacements(sequence, clips, sources, frameRate, true);
   if (!geometry) return null;
   const { durationFrames } = geometry;
+  const describe = (placement: ResolvedPlacement) => {
+    const { sourceId, sourceFrameRate, sourceInFrame, sourceOutFrame, sourceDurationFrames } =
+      placement;
+    const source = getSource(sources, sourceId);
+    return {
+      sourceId,
+      track: placement.trackIndex,
+      mediaKind: source?.previewImageUrl ? ("video-only" as const) : source?.mediaKind,
+      start: placement.sequenceStartFrame,
+      end: placement.sequenceEndFrame,
+      sourceIn: framesToSeconds(sourceInFrame, sourceFrameRate),
+      sourceOut: framesToSeconds(sourceOutFrame, sourceFrameRate),
+      recordedEnd:
+        sourceDurationFrames === undefined
+          ? Infinity
+          : framesToSeconds(sourceDurationFrames, sourceFrameRate),
+    };
+  };
   const byPlacement = new Map(
-    geometry.placements.map((placement) => {
-      const { sourceId, sourceFrameRate, sourceInFrame, sourceOutFrame, sourceDurationFrames } =
-        placement;
-      return [
-        placement,
-        {
-          sourceId,
-          track: placement.trackIndex,
-          mediaKind: getSource(sources, sourceId)?.mediaKind,
-          start: placement.sequenceStartFrame,
-          end: placement.sequenceEndFrame,
-          sourceIn: framesToSeconds(sourceInFrame, sourceFrameRate),
-          sourceOut: framesToSeconds(sourceOutFrame, sourceFrameRate),
-          recordedEnd:
-            sourceDurationFrames === undefined
-              ? Infinity
-              : framesToSeconds(sourceDurationFrames, sourceFrameRate),
-        },
-      ];
-    }),
+    geometry.placements.map((placement) => [placement, describe(placement)]),
   );
+  const overlays = geometry.overlays.map((placement) => ({
+    ...describe(placement),
+    overlayType: placement.overlayType,
+  }));
   const placements = [...byPlacement.values()];
   type Placement = (typeof placements)[number];
   const offset = (placement: Placement) =>
@@ -159,7 +164,7 @@ function resolveContributions(
     }
     return { winner, isActive, claimsSameCut };
   }
-  return { durationFrames, transitions, boundaries, sameSourceTime, forChannel };
+  return { durationFrames, transitions, boundaries, sameSourceTime, forChannel, overlays };
 }
 
 export function createSequencePresentation(
@@ -171,7 +176,8 @@ export function createSequencePresentation(
   const contributions = resolveContributions(sequence, clips, sources, frameRate);
   if (!contributions)
     return { durationFrames: null, at: (): PreviewFrame => ({ picture: [], sound: [] }) };
-  const { durationFrames, transitions, boundaries, sameSourceTime, forChannel } = contributions;
+  const { durationFrames, transitions, boundaries, sameSourceTime, forChannel, overlays } =
+    contributions;
   type Placement = (typeof transitions)[number]["owner"];
   const frameSeconds = framesToSeconds(1, frameRate);
   function at(frame: number, kinds?: ReadonlyMap<string, MediaKind>, audible = true): PreviewFrame {
@@ -287,6 +293,17 @@ export function createSequencePresentation(
     };
     const picture = resolve("picture");
     const sound = audible ? resolve("sound") : [];
+    // Overlay time is independent of the winning clips and their transition windows.
+    const overlay =
+      frame < durationFrames && overlays.find(({ start, end }) => start <= frame && frame < end);
+    if (overlay) {
+      const kind = overlay.mediaKind ?? kinds?.get(overlay.sourceId);
+      if (!kind) probes.add(overlay.sourceId);
+      const [layer] = sample(overlay, "picture", 1);
+      if (layer && kind !== "audio-only") {
+        picture.push({ ...layer, overlay: overlay.overlayType });
+      }
+    }
     return {
       picture,
       sound,

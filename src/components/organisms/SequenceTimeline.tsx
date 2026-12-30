@@ -236,21 +236,27 @@ type CursorPress = { pointerId: number; x: number; playheadX: number };
 
 export default function SequenceTimeline(props: SequenceTimelineProps) {
   const { tracks, clips, sources, frameRate } = props;
-  const valid = useMemo(
-    () => resolveSequencePlacements({ tracks }, clips, sources, frameRate, true).geometry !== null,
+  const geometry = useMemo(
+    () => resolveSequencePlacements({ tracks }, clips, sources, frameRate, true).geometry,
     [tracks, clips, sources, frameRate],
   );
-  if (!valid) {
+  if (!geometry) {
     return (
       <section aria-label="Sequence timeline">
         <p>Timeline unavailable until the sequence inputs are corrected.</p>
       </section>
     );
   }
-  return <SequenceTimelineWidget {...props} />;
+  // Fit every placement, even if an overlay sits beyond the current program end.
+  const timelineEnd = geometry.overlays.reduce(
+    (end, overlay) => Math.max(end, overlay.sequenceEndFrame),
+    props.durationFrames,
+  );
+  return <SequenceTimelineWidget {...props} timelineEnd={timelineEnd} />;
 }
 
 function SequenceTimelineWidget({
+  timelineEnd,
   outputLevel,
   registerNavigation,
   frameRate,
@@ -286,7 +292,7 @@ function SequenceTimelineWidget({
   selectedTransitionId,
   dissolveDetails,
   selectTransition,
-}: SequenceTimelineProps) {
+}: SequenceTimelineProps & { timelineEnd: number }) {
   const surface = useRef<HTMLDivElement>(null);
   const timeline = useRef<TimelineState>(null);
   const syncedWidth = useRef(0);
@@ -318,7 +324,7 @@ function SequenceTimelineWidget({
   const isTrailingTrim = trimDraft?.edge === "trailing";
   const editing = isDragging || isPoolDragging || trimDraft !== null;
   const [width, setWidth] = useState(0);
-  const fitSpan = durationFrames || Math.max(1, secondsToFrame(4, frameRate));
+  const fitSpan = timelineEnd || Math.max(1, secondsToFrame(4, frameRate));
   const [fitFrames, setFitFrames] = useState(() => fitSpan);
   const [zoom, setZoom] = useState(0);
   const { scaleWidth, pixelsPerFrame, framesPerTick } = getSequenceTimelineViewport(
@@ -631,8 +637,8 @@ function SequenceTimelineWidget({
         const source = getSource(sources, clip.sourceId);
         items.set(placement.id, {
           label: titles[clip.id] ?? `Clip ${clip.id}`,
-          transitionIn: placement.transitionIn,
-          transitionOut: placement.transitionOut,
+          transitionIn: track.kind === "overlay" ? undefined : placement.transitionIn,
+          transitionOut: track.kind === "overlay" ? undefined : placement.transitionOut,
           sequenceFrame: placement.sequenceStartFrame,
           duration,
           trackIndex,
@@ -1200,7 +1206,12 @@ function SequenceTimelineWidget({
                 if (!item) return null;
                 const { label, transitionIn, transitionOut, trimRange, mediaKind, thumbnails } =
                   item;
-                const mediaKindLabel = mediaKind && mediaKindLabels[mediaKind];
+                const overlay = tracks[item.trackIndex].kind === "overlay";
+                const mediaKindLabel =
+                  mediaKind &&
+                  mediaKindLabels[
+                    overlay && mediaKind === "audio-video" ? "video-only" : mediaKind
+                  ];
                 const title = mediaKindLabel ? `${label} — ${mediaKindLabel}` : label;
                 const audioOnly = mediaKind === "audio-only";
                 const placementWidth = item.duration * pixelsPerFrame;
@@ -1239,9 +1250,11 @@ function SequenceTimelineWidget({
                   </>
                 );
                 const classes = `absolute inset-0 flex overflow-hidden rounded text-xs font-medium whitespace-nowrap ${
-                  audioOnly
-                    ? "bg-violet-950 text-violet-100 border-violet-400 inset-ring-violet-400"
-                    : "bg-sky-950 text-sky-100 border-sky-400 inset-ring-sky-400"
+                  overlay
+                    ? "bg-emerald-950 text-emerald-100 border-emerald-400 inset-ring-emerald-400 aria-pressed:bg-emerald-800"
+                    : audioOnly
+                      ? "bg-violet-950 text-violet-100 border-violet-400 inset-ring-violet-400 aria-pressed:bg-violet-800"
+                      : "bg-sky-950 text-sky-100 border-sky-400 inset-ring-sky-400 aria-pressed:bg-sky-800"
                 } ${compactTrim ? "inset-ring" : "border px-2"} ${
                   transitionIn || transitionOut
                     ? "items-end pb-0.5"
@@ -1337,7 +1350,7 @@ function SequenceTimelineWidget({
                                     : poolDestination(event)?.sequenceFrame,
                               });
                           }}
-                          className={`${classes} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white ${splitEnabled ? "cursor-crosshair select-none" : movePlacement ? "touch-none cursor-grab select-none active:cursor-grabbing" : "cursor-pointer"} ${audioOnly ? "aria-pressed:bg-violet-800" : "aria-pressed:bg-sky-800"}`}
+                          className={`${classes} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white ${splitEnabled ? "cursor-crosshair select-none" : movePlacement ? "touch-none cursor-grab select-none active:cursor-grabbing" : "cursor-pointer"}`}
                         >
                           {content}
                         </button>

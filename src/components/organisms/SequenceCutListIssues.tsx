@@ -8,6 +8,13 @@ function explainIssue(
   frameRate: FrameRate,
 ): { message: string; placementId?: string } | undefined {
   switch (issue.code) {
+    case "multiple-overlay-tracks":
+      return { message: "A sequence can contain only one overlay track." };
+    case "audio-only-overlay":
+      return {
+        message: "Overlay placements need a picture source.",
+        placementId: issue.placementId,
+      };
     case "invalid-output-channels":
       return { message: "Choose an output channel count from 1 to 64." };
     case "invalid-output-level":

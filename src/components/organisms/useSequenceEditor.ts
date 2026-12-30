@@ -56,6 +56,7 @@ import {
 } from "@/utils/sequenceTracks";
 import { getSequenceDissolves } from "@/utils/sequenceTransitions";
 import { getSequenceInputIssues, sequenceInputIssueKey } from "@/utils/sequenceInputIssues";
+import { getSource } from "@/utils/sourcesById";
 import { canSplitPlacementsAtPlayhead, splitPlacementsAtPlayhead } from "@/utils/splitPlacement";
 import {
   applyLeadingTrim,
@@ -271,6 +272,7 @@ export function useSequenceEditor({
     selectedPlacements.find(({ placement }) => placement.id === inspectorPlacementId) ??
     selectedPlacements[0];
   const inspectedPlacement = inspectorTarget?.placement;
+  const inspectingOverlay = inspectorTarget?.track.kind === "overlay";
   const level = useOutputLevel({
     sequence,
     clips,
@@ -278,7 +280,7 @@ export function useSequenceEditor({
     committed: analysis.outputLevel,
     enabled: hasValidInput && durationFrames > 0,
     snap: snapEnabled,
-    placementId: inspectedPlacement?.id,
+    placementId: inspectingOverlay ? undefined : inspectedPlacement?.id,
     onInspect: () => setTransitionId(undefined),
     getWorkingSequence,
     commitEdit,
@@ -549,6 +551,7 @@ export function useSequenceEditor({
         const trimRange = getTrimmableSourceRange(placement, clip, frameRate);
         if (trimRange) trimRanges.set(placement.id, trimRange);
         if (
+          track.kind !== "overlay" &&
           getTransitionDurationBounds(
             "fade",
             getProjectFrameCount(getPlacementSourceRange(clip, placement), frameRate),
@@ -903,6 +906,10 @@ export function useSequenceEditor({
     addTrack: hasValidInput
       ? () => commitEdit(addSequenceTrack(getWorkingSequence(), crypto.randomUUID()))
       : undefined,
+    addOverlayTrack:
+      hasValidInput && !sequence.tracks.some((track) => track.kind === "overlay")
+        ? () => commitEdit(addSequenceTrack(getWorkingSequence(), crypto.randomUUID(), "overlay"))
+        : undefined,
     renameTrack: hasValidInput
       ? { tracks: sequence.tracks.map(({ id, label }) => ({ id, label })), onRename: renameTrack }
       : undefined,
@@ -913,6 +920,7 @@ export function useSequenceEditor({
   }
 
   function getEdgeAction(placement: ClipPlacement, edge: PlacementEdge, locked?: boolean) {
+    if (inspectingOverlay) return {};
     const transition = placement[transitionFields[edge]];
     if (transition) return { inspectTransition: () => selectTransition(transition.id) };
     if (!hasValidInput || locked || !inspectedFrameCount) return {};
@@ -942,7 +950,7 @@ export function useSequenceEditor({
 
   const inspectorProps: SequenceInspectorProps = {
     outputLevel:
-      !selectedTransition && level.controls
+      !selectedTransition && level.controls && (!inspectingOverlay || level.controls.selection)
         ? { controls: level.controls, frameRate, playheadFrame: transport.playheadFrame }
         : undefined,
     inspection: selectedTransition
@@ -973,6 +981,10 @@ export function useSequenceEditor({
             properties: {
               placementId: inspectorTarget.placement.id,
               clipTitle: clipTitle(inspectorTarget.placement.clipId),
+              overlayType:
+                inspectingOverlay && inspectedClip
+                  ? (getSource(sources, inspectedClip.sourceId)?.background ?? "alpha")
+                  : undefined,
               locked: !!inspectorTarget.track.locked,
               sourceRange: inspectedSourceRange
                 ? {

@@ -1,3 +1,5 @@
+import type { SequenceTrack } from "@/types";
+
 export interface ToggleSequenceTrackLockProps {
   label: string;
   locked?: boolean;
@@ -25,12 +27,13 @@ export function ToggleSequenceTrackLock({ label, locked, onToggle }: ToggleSeque
 
 export interface AddSequenceTrackProps {
   onAddTrack: () => void;
+  kind?: SequenceTrack["kind"];
 }
 
-export function AddSequenceTrack({ onAddTrack }: AddSequenceTrackProps) {
+export function AddSequenceTrack({ onAddTrack, kind }: AddSequenceTrackProps) {
   return (
     <button type="button" className="rounded border px-3 py-1 text-sm" onClick={onAddTrack}>
-      Add track
+      {kind === "overlay" ? "Add overlay track" : "Add track"}
     </button>
   );
 }
