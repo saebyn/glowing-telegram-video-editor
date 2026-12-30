@@ -1,12 +1,10 @@
 import type { FrameRate, MediaKind, SequencePreviewMedia } from "@/types";
 import { framesToSeconds, secondsToFrame } from "./frames";
+import { blackKeyOverlay } from "./previewOverlay";
 import { createPreviewRendition } from "./previewRendition";
 import { previewWindowStarts } from "./previewWindows";
 import { createSequencePresentation } from "./sequencePresentation";
 import { getSource } from "./sourcesById";
-
-// Picture and sound can have different contributors on each side of a dissolve.
-const renditionLimit = 4;
 
 function changeSignal() {
   let change: Promise<void> | undefined;
@@ -49,6 +47,13 @@ export function createPreviewReader(
   frameRate: FrameRate,
   openRendition = createPreviewRendition,
 ) {
+  // Picture and sound can have different contributors on each side of a
+  // dissolve. A single overlay may also need its own decoder at that frame.
+  const renditionLimit = media.sequence.tracks.some((track) => track.kind === "overlay") ? 5 : 4;
+  function renditionUrl(id: string) {
+    const source = getSource(media.sources, id);
+    return source?.previewImageUrl ?? source?.previewVideoUrl ?? source?.previewHlsUrl;
+  }
   const { at, durationFrames } = createSequencePresentation(
     media.sequence,
     media.clips,
@@ -105,7 +110,7 @@ export function createPreviewReader(
     use: (rendition: Awaited<Rendition["ready"]>) => T | Promise<T>,
     windows?: WindowKey[],
   ): Promise<T> {
-    const url = getSource(media.sources, sourceId)?.previewHlsUrl;
+    const url = renditionUrl(sourceId);
     if (!url) throw new Error("No playback rendition was supplied.");
     while (true) {
       checkOpen(work);
@@ -135,9 +140,15 @@ export function createPreviewReader(
             continue;
           }
         }
+        const source = getSource(media.sources, sourceId);
+        const format = source?.previewImageUrl
+          ? "image"
+          : source?.previewVideoUrl
+            ? "video"
+            : "hls";
         entry = {
           url,
-          handle: openRendition(url),
+          handle: openRendition(url, format),
           close: new AbortController(),
           readers: new Set(),
         };
@@ -216,7 +227,7 @@ export function createPreviewReader(
   function updateWanted(work: Work, { probes, picture, sound }: ReturnType<typeof at>) {
     work.wanted.clear();
     for (const id of probes ?? []) {
-      const url = getSource(media.sources, id)?.previewHlsUrl;
+      const url = renditionUrl(id);
       if (url) work.wanted.set(url, null);
     }
     for (const [channel, samples] of [
@@ -224,7 +235,7 @@ export function createPreviewReader(
       ["sound", sound],
     ] as const) {
       for (const { sourceId, time, length } of samples) {
-        const url = getSource(media.sources, sourceId)?.previewHlsUrl;
+        const url = renditionUrl(sourceId);
         if (!url || work.wanted.get(url) === null) continue;
         const windows = work.wanted.get(url) ?? new Set<WindowKey>();
         for (const window of windowKeys(channel, time, length)) windows.add(window);
@@ -280,13 +291,15 @@ export function createPreviewReader(
         updateWanted(work, presentation);
       }
       if (presentation.problem) return presentation.problem;
-      const pictures = presentation.picture.map(({ sourceId, time, weight, extension }) =>
+      const pictures = presentation.picture.map(({ sourceId, time, weight, extension, overlay }) =>
         withRendition(
           work,
           sourceId,
           async ({ pictureAt }) => {
             const sample = await pictureAt(time, extension);
-            return sample ? { picture: sample.canvas, weight } : null;
+            if (!sample) return null;
+            const picture = overlay === "colorkey" ? blackKeyOverlay(sample.canvas) : sample.canvas;
+            return { picture, weight, ...(overlay && { overlay }) };
           },
           windowKeys("picture", time),
         ),

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Sequence } from "@/types";
+import { overlayFirst } from "@/utils/sequenceTracks";
 
 type HistoryOperation = "edit" | "undo" | "redo";
 
@@ -16,7 +17,7 @@ export function useSequenceHistory(
   canRestore: (target: Sequence) => boolean,
 ) {
   const [history, setHistory] = useState<History>(() => ({
-    current: initialSequence,
+    current: overlayFirst(initialSequence),
     past: [],
     future: [],
   }));

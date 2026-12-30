@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270" viewBox="0 0 480 270">
+  <rect width="480" height="270" fill="black"/>
+  <rect x="318" y="19" width="141" height="35" rx="5" fill="#101c3c"/>
+  <path stroke="#5eead4" stroke-width="3" fill="none" d="M327 37l11-10 11 10m-22 9 11-10 11 10"/>
+  <text x="357" y="42" font-size="15" font-family="Arial, sans-serif" font-weight="bold" letter-spacing="1.4" fill="white">UPRIVER</text>
+</svg>

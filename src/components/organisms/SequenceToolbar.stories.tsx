@@ -87,6 +87,7 @@ export const EditingControls: Story = {
     undo: fn(),
     deleteSelection: fn(),
     addTrack: fn(),
+    addOverlayTrack: fn(),
     renameTrack: {
       tracks: [
         { id: "picture", label: "Picture" },
@@ -110,6 +111,9 @@ export const EditingControls: Story = {
     await expect(splitMode).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(splitMode);
     await expect(splitMode).toHaveAttribute("aria-pressed", "false");
+
+    await userEvent.click(canvas.getByRole("button", { name: "Add overlay track" }));
+    await expect(args.addOverlayTrack).toHaveBeenCalledOnce();
 
     await userEvent.click(canvas.getByRole("button", { name: "Rename track" }));
     const dialog = within(canvas.getByRole("dialog", { name: "Rename track" }));

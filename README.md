@@ -95,10 +95,9 @@ Replace the record when updating metadata.
 
 Each source value includes `s3Location`, the host's opaque render source
 reference. The host decides what it means; it need not be a URL or a nonempty
-string. Before mounting the editor, supply
-`previewHlsUrl` for `video-only`, `audio-video`, and sources with no declared
-`mediaKind`. An explicitly `audio-only` source does not require a preview URL;
-its streaming contract is not defined yet. The HLS playback rendition must
+string. Supply one of `previewHlsUrl` (direct HLS), `previewVideoUrl` (WebM
+or MP4), or `previewImageUrl` (a still held over the clip's frame range).
+An explicitly `audio-only` source can omit the HLS URL. A video rendition must
 be seekable across the whole source and aligned to its elapsed time. It
 can use a different resolution, encoding, or frame cadence. The library
 does not derive the URL from `s3Location`. See the
@@ -122,9 +121,9 @@ before reading `result.cutList`. Both branches have `issues`; a failure has at l
 one issue and does not reject a valid edit. Mounting, reopening, and actions that
 do not change the working sequence emit neither edit notification.
 
-`Sequence` stores tracks and placements, not a duration. The latest exclusive
-placement end across all tracks determines the duration, or zero when there are
-no placements. The editing session supplies that frame count to the Timeline,
+`Sequence` derives its duration from the latest exclusive placement end
+across video tracks, or zero when they contain no placements. The editing
+session supplies that frame count to the Timeline,
 Preview, and transport slots. Transitions do not extend it.
 The default editor explains why output is unavailable and lets you jump to the
 first reported gap or inspect a placement with a source issue, without editing
@@ -147,8 +146,9 @@ does not rebase history or restore clip and source inputs on Undo/Redo.
 An invalid history target is refused without consuming it.
 
 Hosts can also call `compileCutList(sequence, clips, sources, frameRate)` directly
-with `SourcesById<CutListSource>` (values contain only `s3Location`). Full editor
-source records work too; preview metadata does not affect the `CutList`. A
+with `SourcesById<CutListSource>`. Supply `s3Location` and any overlay
+`background` and `mediaKind` metadata. Full editor source records work too.
+The compiler never needs preview URLs. A
 referenced ID without an entry yields a `missing-source` issue. The compiler
 describes the edit; final rendering is outside the library’s scope.
 
@@ -159,8 +159,8 @@ in its optional source record, and `ProjectClipPool` only uses `mediaKind`.
 The page has five typed `slots`: `toolbar`, `clipPool`, `preview`, `inspector`, and
 `timeline`. Unspecified slots use the defaults; `null` omits a slot and its pane
 toggle. The default `SequencePreview` presents the current edit using the
-supplied HLS playback renditions, without requiring a successful `CutList`
-compile. Supply a direct, finite, seekable HLS media playlist aligned to source
+supplied preview renditions, without requiring a successful `CutList`
+compile. For HLS, supply a direct, finite, seekable media playlist aligned to source
 elapsed time. Sequence Preview rejects multivariant playlists without
 requesting their variants.
 Playlist and segment requests must be accessible to the browser
@@ -291,7 +291,7 @@ duration at its original edge. For a dissolve, the timeline shows the window
 centered on the cut and **Transition Properties** shows the contributing
 footage beyond each placement trim.
 
-The `CutList` compiler resolves the uppermost visible placements and omits
+The `CutList` compiler resolves the uppermost visible video placements and omits
 fully covered transitions. It exports a two-source fade or dissolve as a
 single `transitionIn: { type: "fade", duration }` on the incoming section.
 It extends the exported source ranges to cover the overlap, preserving
@@ -301,6 +301,54 @@ known out point. If the compiler cannot establish that both sources cover
 the full window, or another visible cut interrupts it, the editor keeps the
 edit and reports why export is unavailable. See the
 [transition mapping](docs/sequence-editor-design.md#cutlist-boundary).
+
+#### Overlay track
+
+Choose **Add overlay track**, then drag a clip from the pool or another track.
+The editor keeps this one track above the video tracks. Its placements can
+touch but cannot overlap each other. Moving a placement onto it keeps its
+trims, transitions and gain points. Only its picture contributes there.
+Moving it back to a video track reactivates the saved sound and transitions.
+
+For example, this sequence places a half-second iris over a shot at 60 fps.
+
+```ts
+const rate = { numerator: 60, denominator: 1 };
+const clips = [
+  { id: "shot", sourceId: "shot", sourceFrameRate: rate, sourceInFrame: 0, sourceOutFrame: 5400 },
+  { id: "iris", sourceId: "iris", sourceFrameRate: rate, sourceInFrame: 0, sourceOutFrame: 30 },
+];
+const sources = {
+  shot: { s3Location: "shot.mp4", previewHlsUrl: "/shot.m3u8" },
+  iris: { s3Location: "iris.mov", previewVideoUrl: "/iris.webm" },
+};
+const sequence: Sequence = {
+  tracks: [
+    { id: "graphics", label: "Graphics", kind: "overlay",
+      placements: [{ id: "opening", clipId: "iris", sequenceStartFrame: 0 }] },
+    { id: "video", label: "Program",
+      placements: [{ id: "scene", clipId: "shot", sequenceStartFrame: 0 }] },
+  ],
+};
+const result = compileCutList(sequence, clips, sources, rate);
+```
+
+The shot keeps its full 5,400 frames. The compiler adds an `overlayTracks`
+entry for the iris starting at frame 0. Overlay timing never fills a gap or
+extends the output. Each overlay needs a picture. A source declared
+`audio-only` on this track produces an `audio-only-overlay` export issue.
+
+For native transparency, supply a rendition that preserves alpha. Set
+`background: "colorkey"` on a source to key black and draw the remaining
+pixels at 80% opacity when used on the overlay track. For a still, use
+`previewImageUrl` and give the host's render reference a matching timed
+source for the requested frame range. The library does not encode stills.
+
+See **Examples → Overlay track** in Storybook for an animated iris, a
+transparent title and a watermark with a live black-key toggle. Expand
+**Inspect compiled CutList** to see how edits affect the output.
+
+#### Thumbnails and workspace
 
 Supply `frameThumbnails: [{ sourceFrame, url }]` on a source to show the same
 collection in clip pool hover previews and timeline strips. Use zero-based frames

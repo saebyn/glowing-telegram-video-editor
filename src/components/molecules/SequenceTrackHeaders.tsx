@@ -1,11 +1,12 @@
 import { type PointerEvent, useCallback, useLayoutEffect, useRef, useState } from "react";
+import type { SequenceTrack } from "@/types";
 import {
   RemoveSequenceTrack,
   ToggleSequenceTrackLock,
 } from "@/components/atoms/SequenceTrackActions";
 
 export type SequenceTrackHeadersProps = {
-  tracks: readonly Readonly<{ id: string; label: string; locked?: boolean }>[];
+  tracks: readonly Readonly<Pick<SequenceTrack, "id" | "label" | "locked" | "kind">>[];
   rulerHeight: number;
   rowHeight: number;
   reorderTrack?: (trackId: string, destinationTrackId: string) => void;
@@ -26,7 +27,8 @@ export default function SequenceTrackHeaders({
   removableTrackIds,
   setTrackLocked,
 }: SequenceTrackHeadersProps) {
-  const editable = reorderTrack !== undefined;
+  const editable =
+    reorderTrack !== undefined && tracks.filter((track) => track.kind !== "overlay").length > 1;
   const drag = useRef<TrackDrag | null>(null);
   const [preview, setPreview] = useState<TrackPreview | null>(null);
 
@@ -53,7 +55,7 @@ export default function SequenceTrackHeaders({
     const { left, right, top } = event.currentTarget.getBoundingClientRect();
     if (event.clientX < left || event.clientX >= right) return null;
     const index = Math.floor((event.clientY - top - rulerHeight) / rowHeight);
-    return tracks[index] && index !== origin ? index : null;
+    return tracks[index] && tracks[index].kind !== "overlay" && index !== origin ? index : null;
   }
 
   function cancelPointer(event: PointerEvent<HTMLDivElement>) {
@@ -99,11 +101,24 @@ export default function SequenceTrackHeaders({
           aria-label={`Track: ${track.label}`}
           className={`relative flex items-center gap-1 border-t border-slate-600 pl-3 pr-1 ${
             setTrackLocked || removeTrack || track.locked ? "pb-6" : ""
-          }`}
+          } ${track.kind === "overlay" ? "bg-emerald-950 text-emerald-100" : ""}`}
           style={{ height: rowHeight }}
         >
+          {track.kind === "overlay" && (
+            <svg
+              className="size-4 shrink-0 text-emerald-300"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeLinejoin="round"
+              strokeWidth="1.4"
+            >
+              <title>Overlay track · Picture only</title>
+              <path d="M8 1.5 15 5 8 8.5 1 5zM1 8l7 3.5L15 8M1 11l7 3.5 7-3.5" />
+            </svg>
+          )}
           <span className="min-w-0 flex-1 wrap-anywhere">{track.label}</span>
-          {reorderTrack && tracks.length > 1 && (
+          {editable && track.kind !== "overlay" && (
             <button
               type="button"
               aria-label={`Reorder track: ${track.label}`}

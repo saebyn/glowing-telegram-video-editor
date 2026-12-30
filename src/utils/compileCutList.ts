@@ -9,7 +9,7 @@ import type {
 } from "@/types";
 import { resolveOutputLevel } from "./outputLevel";
 import { resolveCutListSpans } from "./sequenceTransitions";
-import { resolveVisibleSequence } from "./visibleSequence";
+import { resolveVisibleSequence, type ResolvedPlacement } from "./visibleSequence";
 
 /** Compile fully covered edits at matching rates. */
 export default function compileCutList(
@@ -62,11 +62,11 @@ function compileResolvedSequence({
   }
   const [issue, ...otherIssues] = issues;
   if (issue) return { ok: false, issues: [issue, ...otherIssues] };
-  if (!outputLayout?.sections.length) return { ok: false, issues: [{ code: "empty-sequence" }] };
+  if (!layout || !outputLayout?.sections.length)
+    return { ok: false, issues: [{ code: "empty-sequence" }] };
 
   const inputMedia: CutList["inputMedia"] = [];
-  const output = outputLayout.sections.map(({ start, end, placement, overlap }) => {
-    const { sourceInFrame, sequenceStartFrame } = placement;
+  function addSection(placement: ResolvedPlacement, startFrame: number, endFrame: number) {
     // Resolution reports any missing render reference before we construct the output.
     const s3Location = placement.s3Location!;
     let mediaIndex = inputMedia.findIndex((media) => media.s3Location === s3Location);
@@ -76,20 +76,33 @@ function compileResolvedSequence({
     }
     const { sections } = inputMedia[mediaIndex];
     const sectionIndex = sections.length;
-    sections.push({
-      startFrame: sourceInFrame + (start - sequenceStartFrame),
-      endFrame: sourceInFrame + (end - sequenceStartFrame),
-    });
+    sections.push({ startFrame, endFrame });
+    return { mediaIndex, sectionIndex };
+  }
+  const output = outputLayout.sections.map(({ start, end, placement, overlap }) => {
+    const { sourceInFrame, sequenceStartFrame } = placement;
     return {
-      mediaIndex,
-      sectionIndex,
+      ...addSection(
+        placement,
+        sourceInFrame + (start - sequenceStartFrame),
+        sourceInFrame + (end - sequenceStartFrame),
+      ),
       ...(overlap && { transitionIn: { type: "fade" as const, duration: overlap } }),
     };
   });
   const [first, ...rest] = output;
+  const cutList: CutList = { version: "1.0.0", inputMedia, outputTrack: [first, ...rest] };
+  // Overlays use absolute sequence starts, independent of any transition overlaps.
+  if (layout.overlays.length) {
+    cutList.overlayTracks = layout.overlays.map((placement) => ({
+      ...addSection(placement, placement.sourceInFrame, placement.sourceOutFrame),
+      startFrame: placement.sequenceStartFrame,
+      type: placement.overlayType,
+    }));
+  }
   return {
     ok: true,
-    cutList: { version: "1.0.0", inputMedia, outputTrack: [first, ...rest] },
+    cutList,
     issues: [],
   };
 }

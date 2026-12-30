@@ -16,6 +16,7 @@ type EdgeAction = { inspectTransition: () => void } | { addTransition?: () => vo
 export interface PlacementPropertiesProps {
   placementId: string;
   clipTitle: string;
+  overlayType?: "alpha" | "colorkey";
   locked: boolean;
   sourceRange?: FrameRange;
   sequenceRange?: FrameRange;
@@ -97,6 +98,7 @@ function ConflictNote() {
 export function PlacementProperties({
   placementId,
   clipTitle,
+  overlayType,
   locked,
   sourceRange,
   sequenceRange,
@@ -109,6 +111,12 @@ export function PlacementProperties({
       <h3 className="mb-2 font-semibold">Placement Properties</h3>
       {locked && <LockedNote />}
       <p className="mb-2 text-sm font-medium">{clipTitle}</p>
+      {overlayType && (
+        <p className="mb-3 rounded bg-emerald-100 px-2 py-1 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">
+          Overlay · Picture only ·{" "}
+          {overlayType === "colorkey" ? "Black color key" : "Source transparency"}
+        </p>
+      )}
       {sourceRange && sequenceRange && (
         <div className="mb-3 space-y-1 text-sm tabular-nums">
           <p>
@@ -135,26 +143,28 @@ export function PlacementProperties({
           />
         </div>
       )}
-      <div className="space-y-2">
-        {(["leading", "trailing"] as const).map((edge) => {
-          const action = edges[edge];
-          const occupied = "inspectTransition" in action;
-          return (
-            <fieldset key={edge} className="space-y-1 text-sm">
-              <legend className="font-medium">{edgeLabels[edge]} edge</legend>
-              <button
-                type="button"
-                disabled={!occupied && !action.addTransition}
-                onClick={occupied ? action.inspectTransition : action.addTransition}
-                className="rounded border border-slate-400 px-2 py-1 disabled:opacity-50"
-              >
-                {occupied ? "Inspect transition" : "Add transition"}
-              </button>
-            </fieldset>
-          );
-        })}
-      </div>
-      {conflict && <ConflictNote />}
+      {!overlayType && (
+        <div className="space-y-2">
+          {(["leading", "trailing"] as const).map((edge) => {
+            const action = edges[edge];
+            const occupied = "inspectTransition" in action;
+            return (
+              <fieldset key={edge} className="space-y-1 text-sm">
+                <legend className="font-medium">{edgeLabels[edge]} edge</legend>
+                <button
+                  type="button"
+                  disabled={!occupied && !action.addTransition}
+                  onClick={occupied ? action.inspectTransition : action.addTransition}
+                  className="rounded border border-slate-400 px-2 py-1 disabled:opacity-50"
+                >
+                  {occupied ? "Inspect transition" : "Add transition"}
+                </button>
+              </fieldset>
+            );
+          })}
+        </div>
+      )}
+      {conflict && !overlayType && <ConflictNote />}
     </>
   );
 }

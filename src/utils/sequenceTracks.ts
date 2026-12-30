@@ -1,13 +1,34 @@
 import type { Sequence, SequenceTrack } from "@/types";
 
-export function addSequenceTrack(sequence: Sequence, id: string): Sequence {
+/** Preserve the video stack and keep track indices consistent for group moves and paste. */
+export function overlayFirst(sequence: Sequence): Sequence {
+  const index = sequence.tracks.findIndex((track) => track.kind === "overlay");
+  if (index < 1) return sequence;
+  const tracks = [...sequence.tracks];
+  const [overlay] = tracks.splice(index, 1);
+  tracks.unshift(overlay);
+  return { ...sequence, tracks };
+}
+
+export function addSequenceTrack(
+  sequence: Sequence,
+  id: string,
+  kind: SequenceTrack["kind"] = "video",
+): Sequence {
+  if (kind === "overlay") {
+    if (sequence.tracks.some((track) => track.kind === "overlay")) return sequence;
+    return {
+      ...sequence,
+      tracks: [{ id, kind, label: "Overlay", placements: [] }, ...sequence.tracks],
+    };
+  }
   const labels = new Set(sequence.tracks.map(({ label }) => label));
   let number = 1;
   while (labels.has(`Track ${number}`)) number++;
-  return {
+  return overlayFirst({
     ...sequence,
     tracks: [{ id, label: `Track ${number}`, placements: [] }, ...sequence.tracks],
-  };
+  });
 }
 
 export function findPlacementTrack(sequence: Sequence, placementId: string) {
@@ -45,6 +66,11 @@ export function reorderSequenceTrack(
 ): Sequence | null {
   const origin = sequence.tracks.findIndex(({ id }) => id === trackId);
   if (origin < 0 || origin === destinationIndex || !sequence.tracks[destinationIndex]) return null;
+  if (
+    sequence.tracks[origin].kind === "overlay" ||
+    sequence.tracks[destinationIndex].kind === "overlay"
+  )
+    return null;
   const tracks = [...sequence.tracks];
   const [track] = tracks.splice(origin, 1);
   tracks.splice(destinationIndex, 0, track);

@@ -38,7 +38,12 @@ async function open(input: Input, { CanvasSink, AudioBufferSink }: typeof import
   // Use one origin for both tracks; AAC preroll may precede the first picture.
   const origin = video ? await video.getFirstTimestamp() : await audio!.getFirstTimestamp();
   const pictureSink = video
-    ? new CanvasSink(video, { width: previewWidth, height: previewHeight, fit: "contain" })
+    ? new CanvasSink(video, {
+        width: previewWidth,
+        height: previewHeight,
+        fit: "contain",
+        alpha: true,
+      })
     : undefined;
   const soundSink = audio ? new AudioBufferSink(audio) : undefined;
   let pictureCodec: Promise<boolean> | undefined;
@@ -135,19 +140,46 @@ async function open(input: Input, { CanvasSink, AudioBufferSink }: typeof import
   return { pictureAt, soundBetween, kind } as const;
 }
 
-export function createPreviewRendition(url: string) {
+function createImageRendition(url: string) {
+  const image = new Image();
+  image.crossOrigin = "anonymous";
+  image.src = url;
+  const ready: ReturnType<typeof open> = image.decode().then(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = previewWidth;
+    canvas.height = previewHeight;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Unable to prepare the preview image.");
+    context.drawImage(image, 0, 0, previewWidth, previewHeight);
+    // The clip's source range determines how long to hold this picture.
+    const picture = { canvas, timestamp: 0, duration: Infinity };
+    return {
+      kind: "video-only",
+      async pictureAt() {
+        return picture;
+      },
+      async soundBetween() {
+        return [];
+      },
+    };
+  });
+  return { ready, dispose: () => image.removeAttribute("src") };
+}
+
+export function createPreviewRendition(url: string, format: "image" | "video" | "hls" = "hls") {
+  if (format === "image") return createImageRendition(url);
   let input: Input | undefined;
   let disposed = false;
   const ready = import("mediabunny").then((library) => {
     if (disposed) throw new Error("Preview was closed.");
-    const playlistUrl = new URL(url, document.baseURI);
+    const sourceUrl = new URL(url, document.baseURI);
     input = new library.Input({
-      source: new library.UrlSource(playlistUrl, {
+      source: new library.UrlSource(sourceUrl, {
         getRetryDelay: (attempt, error) =>
           attempt < 2 && !(error instanceof MultivariantPlaylistError) ? 0.15 : null,
         maxCacheSize: 8 * 1024 * 1024,
         fetchFn: async (resource, init) => {
-          if (String(resource) !== playlistUrl.href) return fetch(resource, init);
+          if (format !== "hls" || String(resource) !== sourceUrl.href) return fetch(resource, init);
           // Inspect the whole playlist before Mediabunny can follow a variant URI.
           // Segment requests still use Mediabunny's normal range handling.
           const headers = new Headers(init?.headers);
@@ -165,7 +197,7 @@ export function createPreviewRendition(url: string) {
           return response;
         },
       }),
-      formats: library.HLS_FORMATS,
+      formats: format === "hls" ? library.HLS_FORMATS : [library.WEBM, library.MP4],
       formatOptions: { hls: { offsetTimestampsByDateTime: false } },
     });
     return open(input, library);

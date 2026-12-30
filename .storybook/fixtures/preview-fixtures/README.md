@@ -32,3 +32,25 @@ ffmpeg -f lavfi -i 'testsrc2=size=96x54:rate=5' \
   -c:a aac -b:a 32k -hls_time 9 -hls_playlist_type vod \
   -hls_segment_filename 'composition-%d.ts' composition.m3u8
 ```
+
+The animated iris uses a half-second VP9 WebM with an alpha channel.
+The source starts at an open aperture so the view through it is visible
+in a paused preview. Regenerate it here with Node.js and FFmpeg.
+
+```sh
+node --input-type=module <<'JS' | ffmpeg -v error -f rawvideo -pix_fmt rgba -s 960x540 -r 60 -i - -vf scale=480:270 -c:v libvpx-vp9 -auto-alt-ref 0 -pix_fmt yuva420p -b:v 0 -crf 23 -g 15 -threads 2 -y iris.webm
+for (let frame = 0; frame < 30; frame++) {
+  const rgba = Buffer.alloc(960 * 540 * 4)
+  const radius = 103 + 224 * (frame / 29) ** 1.6
+  for (let y = 0; y < 540; y++) for (let x = 0; x < 960; x++) {
+    const dx = Math.abs(x / 2 - 284), dy = Math.abs(y / 2 - 135)
+    const d = Math.max(dy, dx * Math.sqrt(3) / 2 + dy / 2) - radius
+    if (d < 0) continue
+    const color = d < 2 ? 0xfff3d7ff : d < 8 ? 0x5eead4ff : d < 22 ? 0x247d90ed :
+      d < 24 ? 0x5eead4ff : d < 49 ? 0x253a60ef : 0x091934ff
+    rgba.writeUInt32BE(color, 4 * (960 * y + x))
+  }
+  process.stdout.write(rgba)
+}
+JS
+```

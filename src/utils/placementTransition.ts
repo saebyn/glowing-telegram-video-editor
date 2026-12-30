@@ -39,6 +39,7 @@ type TransitionEdit =
 export function findTransition(sequence: Sequence, id: string | undefined) {
   if (id === undefined) return undefined;
   for (const track of sequence.tracks) {
+    if (track.kind === "overlay") continue;
     for (const placement of track.placements) {
       for (const edge of ["leading", "trailing"] as const) {
         const transition = placement[transitionFields[edge]];
@@ -74,7 +75,7 @@ export function evaluateTransitionEdit(
 ): TransitionEdit {
   const track = findPlacementTrack(sequence, placementId);
   const placement = track?.placements.find(({ id }) => id === placementId);
-  if (!placement || !track) return { kind: "unavailable" };
+  if (!placement || !track || track.kind === "overlay") return { kind: "unavailable" };
   if (track.locked) return { kind: "locked" };
   const field = transitionFields[edge];
   const current = placement[field];

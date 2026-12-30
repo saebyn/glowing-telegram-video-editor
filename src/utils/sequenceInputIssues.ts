@@ -3,6 +3,7 @@ import type { CutListIssue, SequenceInputIssue } from "@/types";
 export function getSequenceInputIssues(issues: readonly CutListIssue[]): SequenceInputIssue[] {
   return issues.filter((issue): issue is SequenceInputIssue => {
     switch (issue.code) {
+      case "multiple-overlay-tracks":
       case "invalid-output-level":
       case "invalid-output-channels":
       case "invalid-project-frame-rate":

@@ -74,11 +74,16 @@ export function resolveSequencePlacements(
   layoutOnly = false,
 ) {
   const resolvedPlacements: ResolvedPlacement[] = [];
+  const overlays: (ResolvedPlacement & { overlayType: "alpha" | "colorkey" })[] = [];
   const transitions: ResolvedTransition[] = [];
   const issues: CutListIssue[] = [];
   const validProjectRate = isValidFrameRate(frameRate);
   if (!validProjectRate) issues.push({ code: "invalid-project-frame-rate", frameRate });
   let canResolveLayout = validProjectRate;
+  if (sequence.tracks.filter((track) => track.kind === "overlay").length > 1) {
+    issues.push({ code: "multiple-overlay-tracks" });
+    canResolveLayout = false;
+  }
   const channels = sequence.outputAudioChannels;
   if (channels !== undefined && (!Number.isInteger(channels) || channels < 1 || channels > 64)) {
     issues.push({ code: "invalid-output-channels" });
@@ -128,7 +133,8 @@ export function resolveSequencePlacements(
         canResolveLayout = false;
         continue;
       }
-      const s3Location = getSource(sources, clip.sourceId)?.s3Location;
+      const source = getSource(sources, clip.sourceId);
+      const s3Location = source?.s3Location;
       const hasRenderReference = typeof s3Location === "string";
       if (!hasRenderReference && !layoutOnly)
         issues.push({ code: "missing-source", placementId, sourceId: clip.sourceId });
@@ -168,7 +174,6 @@ export function resolveSequencePlacements(
         trackEndFrame = sequenceEndFrame;
         previousPlacementId = placementId;
       }
-      durationFrames = Math.max(durationFrames, sequenceEndFrame);
       const resolved = {
         placementId,
         trackIndex,
@@ -183,6 +188,15 @@ export function resolveSequencePlacements(
         s3Location: hasRenderReference ? s3Location : undefined,
         sourceMappingKnown: hasRenderReference && matchingRates,
       };
+      // Overlay placements share trim and collision rules, but never participate
+      // in main-track coverage, duration, transition windows or output gain.
+      if (track.kind === "overlay") {
+        if (!layoutOnly && source?.mediaKind === "audio-only")
+          issues.push({ code: "audio-only-overlay", placementId });
+        overlays.push({ ...resolved, overlayType: source?.background ?? "alpha" });
+        continue;
+      }
+      durationFrames = Math.max(durationFrames, sequenceEndFrame);
       for (const [edge, transition] of validTransitions) {
         if (!transition) continue;
         transitions.push({
@@ -198,7 +212,7 @@ export function resolveSequencePlacements(
   return {
     issues,
     geometry: canResolveLayout
-      ? { durationFrames, placements: resolvedPlacements, transitions }
+      ? { durationFrames, placements: resolvedPlacements, overlays, transitions }
       : null,
   };
 }
@@ -260,6 +274,7 @@ export function resolveVisibleSequence(
     layout: {
       durationFrames,
       placements,
+      overlays: geometry.overlays,
       spans,
       gaps,
       transitions: includeSource
