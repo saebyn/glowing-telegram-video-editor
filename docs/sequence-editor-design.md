@@ -53,7 +53,7 @@ placement paste drop mode. A host-built page can do the same in its own layout.
 
 | Slot | Props from the editing session |
 | --- | --- |
-| Toolbar | Transport state and actions; availability and actions for Split at playhead, Split mode, Undo/Redo, deleting the selection, and adding or renaming tracks. Optional timeline navigation actions are available when the Timeline supports them. The default page supplies pane toggles separately. |
+| Toolbar | Host edits via `applySequenceEdit`, transport state and actions, availability and actions for Split at playhead, Split mode, Undo/Redo, deleting the selection, and adding or renaming tracks. Optional timeline navigation actions are available when the Timeline supports them. The default page supplies pane toggles separately. |
 | Clip Pool | Clips and their presentation data, plus callbacks to begin and end a drag for a clip ID. `SequenceClipPool` adapts `ProjectClipPool` without changing its separate uses. |
 | Preview | Transport snapshot, the working sequence, and current clip and source inputs. The default `SequencePreview` registers readiness while mounted; the session still owns the clock and play intent. |
 | Inspector | A discriminated `inspection` value: empty, placement (selection summary and chooser, effective ranges, trim bounds and action, one action per edge), or transition (authored `PlacementTransition`, owner, edge, resolved details, duration bounds by kind, and actions to apply type and duration together or remove the transition). The Inspector owns labels, drafts, and form rendering. |
@@ -332,8 +332,8 @@ render media may make export unavailable without invalidating the input.
 Built-in and host-provided UI own interaction state, such as a gesture draft
 or a rename dialog's text and the track ID captured when it opened. Toolbar
 controls, gestures, and shortcuts use the same editor action for the same
-operation. Actions take named intents with IDs and whole frames where
-applicable, not a modified `Sequence`. Slot props provide derived information
+operation. Built-in actions take named intents with IDs and whole frames where
+applicable. Slot props provide derived information
 such as edit availability and trim bounds, but the session validates each
 action against the current working sequence and inputs before applying it.
 
@@ -342,7 +342,15 @@ the current selection or a track object held by the dialog. It preserves
 intervening edits. If Undo restored the track, its ID still identifies it;
 if the ID is absent or the label is unchanged, there is no edit. Likewise,
 a retained **Lock track** action does not unlock an already locked track.
-A generic public command interface and configurable keybindings are out of scope.
+
+For a host-defined compound action, the hook and Toolbar slot expose
+`applySequenceEdit(transform)`. The session supplies an isolated copy of the
+latest sequence to the synchronous transform. The host can return a complete
+proposal or cancel with `null`. The session checks identity, locks, placement
+geometry and newly authored transitions together. It normalizes the overlay
+to the top and commits the result once. Rejected, unchanged or superseded
+proposals leave both history stacks and notifications alone. The host supplies
+the preset data and UI. Configurable keybindings remain out of scope.
 
 Each committed edit is one Undo step; a new edit after Undo clears Redo.
 Undo and Redo restore sequence snapshots, not the host's clip pool or source

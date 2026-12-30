@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { SequenceTimelineNavigation } from "@/types";
+import type { ApplySequenceEdit, SequenceTimelineNavigation } from "@/types";
 import { SequenceEditButton } from "@/components/atoms/SequenceEditButton";
 import { AddSequenceTrack } from "@/components/atoms/SequenceTrackActions";
 import RenameSequenceTrack, {
@@ -18,6 +18,8 @@ export interface SequenceToolbarProps {
   toggleSplitMode?: () => void;
   snapEnabled?: boolean;
   toggleSnap?: () => void;
+  /** Host-defined toolbar commands share the current editing session and its history. */
+  applySequenceEdit?: ApplySequenceEdit;
   undo?: () => void;
   redo?: () => void;
   deleteSelection?: () => void;
