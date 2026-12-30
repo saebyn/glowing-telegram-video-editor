@@ -10,6 +10,7 @@ import {
 import type { SequencePreviewProps } from "@/components/molecules/SequencePreview";
 import { useProjectFrameRate } from "@/context/ProjectContext";
 import type {
+  ApplySequenceEdit,
   ClipPlacement,
   CutListIssue,
   CutListResult,
@@ -54,6 +55,7 @@ import {
   reorderSequenceTrack,
   setSequenceTrackLocked,
 } from "@/utils/sequenceTracks";
+import { proposeSequenceEdit } from "@/utils/sequenceEdit";
 import { getSequenceDissolves } from "@/utils/sequenceTransitions";
 import { getSequenceInputIssues, sequenceInputIssueKey } from "@/utils/sequenceInputIssues";
 import { getSource } from "@/utils/sourcesById";
@@ -205,6 +207,23 @@ export function useSequenceEditor({
   useLayoutEffect(() => {
     if (!hasValidInput) pasteTarget.current = null;
   }, [hasValidInput]);
+
+  const applySequenceEdit: ApplySequenceEdit = (edit) => {
+    if (!canEditLatest.current) return false;
+    const current = getWorkingSequence();
+    const inputs = editInputs.current;
+    const next = proposeSequenceEdit(current, edit, inputs);
+    // A host callback must not overwrite a newer edit or commit into a closed session.
+    if (
+      !next ||
+      !canEditLatest.current ||
+      current !== getWorkingSequence() ||
+      inputs !== editInputs.current
+    )
+      return false;
+    commitEdit(next);
+    return true;
+  };
 
   function commitPaste(target: PlacementPasteTarget | null) {
     if (!canEditLatest.current || !clipboard || !target) return false;
@@ -897,6 +916,7 @@ export function useSequenceEditor({
           if (canEditLatest.current) setSnapEnabled((active) => !active);
         }
       : undefined,
+    applySequenceEdit: hasValidInput ? applySequenceEdit : undefined,
     undo: hasValidInput ? undo : undefined,
     redo: hasValidInput ? redo : undefined,
     deleteSelection:
@@ -1049,6 +1069,7 @@ export function useSequenceEditor({
   if (blockedTrackEdit === sequence) notices.push("Blocked: the track is locked.");
 
   return {
+    applySequenceEdit,
     previewProps,
     toolbarProps,
     inspectorProps,

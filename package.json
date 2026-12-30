@@ -54,6 +54,7 @@
     "@keplar-404/react-timeline-editor": "1.0.11",
     "@saebyn/glowing-telegram-types": "0.14.0",
     "@tailwindcss/postcss": "^4.3.5",
+    "dequal": "2.0.3",
     "hls.js": "^1.7.4",
     "mediabunny": "1.66.3",
     "tailwindcss": "^4.3.5",

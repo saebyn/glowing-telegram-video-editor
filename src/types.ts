@@ -253,6 +253,12 @@ export interface Sequence {
   tracks: readonly SequenceTrack[];
 }
 
+/** Propose one synchronous change to the latest sequence. Return null to cancel. */
+export type SequenceEdit = (current: Sequence) => Sequence | null;
+
+/** Returns true only when the editor committed a new Undo step. */
+export type ApplySequenceEdit = (edit: SequenceEdit) => boolean;
+
 type SequenceTimelineZoomAction = {
   run: () => void;
   /** The action is supported, but can't be used at the moment. */

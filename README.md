@@ -237,6 +237,65 @@ To expose zoom, register `zoomOut` or `zoomIn` as `{ run, disabled }` and update
 registration when availability changes. A standalone `SequenceTimeline` does not
 render its own zoom buttons.
 
+#### Apply a preset as one edit
+
+Use `applySequenceEdit` from `useSequenceEditor` or a custom toolbar to
+change several tracks together. The host chooses the preset and supplies
+its clips. The editor calls the transform synchronously with a copy of the
+latest working sequence, including edits made before React rerenders.
+
+```tsx
+import {
+  SequenceToolbar,
+  type SequenceToolbarProps,
+} from "@saebyn/glowing-telegram-video-editor";
+
+function TitleToolbar(props: SequenceToolbarProps) {
+  const { applySequenceEdit } = props;
+  return (
+    <>
+      <SequenceToolbar {...props} />
+      <button
+        type="button"
+        disabled={!applySequenceEdit || !props.addOverlayTrack}
+        onClick={() =>
+          applySequenceEdit?.((current) => ({
+            ...current,
+            tracks: [
+              {
+                id: crypto.randomUUID(),
+                label: "Titles",
+                kind: "overlay",
+                placements: [
+                  { id: crypto.randomUUID(), clipId: "title", sequenceStartFrame: 0 },
+                  { id: crypto.randomUUID(), clipId: "watermark", sequenceStartFrame: 240 },
+                ],
+              },
+              ...current.tracks,
+            ],
+          }))
+        }
+      >
+        Apply titles
+      </button>
+    </>
+  );
+}
+```
+
+Pass `slots={{ toolbar: TitleToolbar }}` to `SequenceEditorPage`. This example
+assumes the clip pool contains both IDs and the title fits before frame 240.
+See [Examples → Sequence editor preset](src/components/pages/SequenceEditorPreset.stories.tsx)
+in Storybook for a preset that also appends an outro with a fade.
+
+Return the complete proposed sequence or `null` to cancel. A successful call
+returns `true`, adds one Undo step, clears Redo and calls each supplied edit
+listener once. Redo restores that snapshot without running the transform again.
+Cancellation, an unchanged result, a blocked edit or an invalid layout returns
+`false` and leaves history and listeners untouched. Existing track locks protect
+placements. Gaps and other export-only issues still reach `onCutListResult`.
+Load assets before calling the action and keep the transform free of side effects.
+
 **Migrating from the controlled editor:** Rename the `sequence` prop or hook
 option to `initialSequence`. Remove the acknowledgement loop; if you keep a
 listener, use it to observe commits or save snapshots. Omitting the listener
