@@ -54,11 +54,11 @@ A presentation of a sequence’s authored picture and sound that follows the seq
 The fixed boundary at sequence frame zero, before which no placement can start.
 
 **Sequence duration**:
-The length of the edit from sequence frame zero to the latest exclusive end of any clip placement, including any uncovered frames. A sequence with no placements has zero duration.
+The length of the edit from sequence frame zero to the latest exclusive end of any placement on a video track, including any uncovered frames. An empty or overlay-only sequence has zero duration.
 _Avoid_: “Timeline duration” for the length of the edit.
 
 **Sequence gap**:
-A span of sequence frames covered by no clip placement on any track. A sequence can contain gaps.
+A span of sequence frames covered by no placement on a video track. A sequence can contain gaps.
 
 **`CutList`**:
 A render description derived from a sequence. It is distinct from the editable sequence and the rendered media.
@@ -66,6 +66,9 @@ A render description derived from a sequence. It is distinct from the editable s
 **Track**:
 A layer of a sequence that spans its full duration and may be empty or contain non-overlapping clip placements.
 _Avoid_: “Audio channel” or “audio stream” for a sequence track.
+
+**Overlay track**:
+The optional single track whose pictures composite over the assembled video. Its placements contribute no audio and do not set the sequence duration.
 
 **Track lock**:
 Protection against editing the placements on a track, not a change to what the track contributes to output.

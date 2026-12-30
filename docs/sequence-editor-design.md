@@ -150,12 +150,13 @@ rows are not editor state or compiler input.
   prepares a new initial sequence with adjusted offsets to preserve existing
   effective source ranges before reopening. New placements start at the new
   clip bounds.
-- **Track management:** Add an empty track at the top. Remove only empty
+- **Track management:** Add an empty video track above the other video tracks.
+  The optional overlay track always stays at the top. Remove only empty
   tracks, and do not offer Remove track for the last track. The host may
   supply a sequence with no tracks; show a track empty state with a prompt
   to add the first track rather than creating one on load. Undo can
   restore a zero-track sequence after the first track is added.
-  Drag to reorder tracks, changing priority without moving or trimming
+  Drag to reorder video tracks, changing priority without moving or trimming
   placements. Preserve the authored reorder and transitions even if the
   resulting output cannot be compiled.
 - **Track locks:** Store the lock on the track in the sequence. The Timeline
@@ -172,21 +173,26 @@ rows are not editor state or compiler input.
   back locked. Another track can still cover a locked placement; toggling
   a lock does not change the `CutList` result.
 - **Sequence duration:** Frame zero is fixed. Duration is the latest exclusive
-  placement end across all tracks, including locked tracks, using each
+  placement end across video tracks, including locked tracks, using each
   placement's effective source range converted to project frames. With no
-  placements the duration is zero. A placement edit can grow or shrink the
+  video-track placements the duration is zero. A placement edit can grow or shrink the
   sequence; leading and internal gaps are still possible. There is no stored
   duration, shortening action, toolbar endpoint control, or end marker.
   The timeline, preview, and transport use the same derived duration.
   See [ADR 0001](adr/0001-derive-sequence-duration-from-placements.md).
 - **Track overlap:** Placements can overlap across tracks, not within a
-  track. Resolve picture and sound separately: the uppermost active
+  track. On video tracks, resolve picture and sound separately. The uppermost active
   placement that supplies each contribution wins. Audio-only over
   audiovisual takes over sound but not picture; video-only over audiovisual
   does the opposite. Lower sound is not mixed under the winning sound.
   When a lower contribution is uncovered, resume it at the source position
   corresponding to the current sequence time, not where it was covered.
-  Explicit overlay roles and more flexible compositing are follow-up work.
+- **Overlay track:** A track with `kind: "overlay"` contributes picture over
+  the resolved video, after transitions. Omitted kind means `"video"`.
+  Reject multiple overlay tracks as invalid input. A placement moved between
+  track kinds retains all its edits. On the overlay track its transitions and
+  output levels stay inactive. An overlay can extend beyond the main edit
+  on the timeline, but playback stops at the video-track endpoint.
 - **Transition objects:** A transition has its own
   identity and can be selected separately. It is anchored to one edge of one
   placement. Start with at most one transition per placement edge. The
@@ -498,8 +504,9 @@ contributions, not the downstream render's pixels or audio samples.
   blend weights, and undefined spans. The player consumes that result;
   neither an HLS playlist nor a `CutList` defines the edit. Media fetching,
   compositing, and audio scheduling are separate from resolving the edit.
-- **Playback renditions.** The target host supplies a direct, finite, seekable
-  HLS media playlist with MPEG-TS segments covering the whole source, including
+- **Playback renditions.** The host can supply a still image, a seekable WebM
+  or MP4 file, or a direct, finite, seekable HLS media playlist with MPEG-TS
+  segments. Video renditions cover the whole source, including
   material outside current trims. Sequence Preview rejects multivariant
   playlists without following variant URLs. Normalize media timestamps to
   source elapsed time; playlist and container timestamps need not start
@@ -567,6 +574,12 @@ defines schema version `"1.0.0"`:
 | `overlayTracks` | Media-section references with an explicit start frame, `alpha` or `colorkey` type, and optional X/Y position |
 | `audioMixing` | Optional channel routing and volume keyframes in sequence frames |
 
+Export overlay placements in sequence order. Each references its own trimmed
+section in the shared `inputMedia` table. Use the placement's absolute
+`sequenceStartFrame` as `startFrame`. Default to `alpha` and use `colorkey`
+when the source requests black removal. Omit `overlayTracks` when empty.
+Overlay sections do not split the main output or contribute to its duration.
+
 The main output track has no explicit placement starts or general track stack,
 so `CutList` is a compiled result, not the editable sequence. The current
 compiler flattens straight cuts to the upper active placement; it does not
@@ -591,8 +604,8 @@ on the incoming section, regardless of which placement owns the transition.
 In the A → B → A example, a 10-frame reveal fade at B's end resumes A
 at source frame 150. The overlap runs over sequence frames
 `[50, 60)`, so A still reaches source frame 160 at sequence frame 60.
-The sum of section lengths minus all overlaps equals the latest exclusive
-placement end. Keep authored trims, visible spans, and output-level keyframes
+The sum of main section lengths minus all overlaps equals the latest exclusive
+video-track placement end. Keep authored trims, visible spans, and output-level keyframes
 in their original positions.
 
 Compilation requires matching source and project rates, a nonempty sequence

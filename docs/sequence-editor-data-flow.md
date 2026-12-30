@@ -45,7 +45,8 @@ not whether the whole sequence can export. Neither Preview nor authoring
 should use compiler success as a prerequisite for valid placement geometry.
 
 `VideoClip.sourceId` selects a source record; it isn't a render reference.
-`previewHlsUrl` tells the browser where to fetch Preview media. `s3Location`
+`previewHlsUrl`, `previewVideoUrl` or `previewImageUrl` gives the browser
+the Preview rendition. `s3Location`
 is the current field for the opaque reference passed to the renderer; the
 host decides what its value means. The compiler should preserve any supplied
 string, including `""`, and report `missing-source` for a missing value
