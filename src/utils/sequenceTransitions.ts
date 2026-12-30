@@ -54,61 +54,49 @@ function getFadeContinuations(
   return pieces;
 }
 
-function* applyVisibleFades(
-  placements: readonly ResolvedPlacement[],
-  spans: readonly VisibleSpan[],
-  transitions: readonly ResolvedTransition[],
-  durationFrames: number,
-): Generator<TransitionOutputIssue> {
+type Layout = NonNullable<ReturnType<typeof resolveVisibleSequence>["layout"]>;
+type BlendWindow = {
+  transition: ResolvedTransition;
+  cut: number;
+  startFrame: number;
+  endFrame: number;
+};
+
+function collectFades(
+  { placements, spans, transitions }: Layout,
+  windows: BlendWindow[],
+  issues: TransitionOutputIssue[],
+) {
   const claimedCuts = new Set<number>();
-  for (const { id, placement, edge, durationFrames: duration, kind } of transitions) {
-    if (kind !== "fade") continue;
+  for (const transition of transitions) {
+    if (transition.kind !== "fade") continue;
+    const { id, placement, edge, durationFrames } = transition;
     const entry = edge === "leading";
-    const start = entry ? placement.sequenceStartFrame : placement.sequenceEndFrame - duration;
-    const end = entry ? start + duration : placement.sequenceEndFrame;
-    const index = firstSpanEndingAfter(spans, start);
-    const first = spans[index];
-    let overlaps = false;
-    if (
-      first?.placement === placement &&
-      first.end >= end &&
-      (entry ? first.start === start : first.end === end)
+    const cut = transitionCut(transition);
+    const startFrame = entry ? cut : cut - durationFrames;
+    const endFrame = entry ? cut + durationFrames : cut;
+    const pieces = getFadeContinuations(placements, placement, entry, startFrame, endFrame);
+    let cursor = startFrame;
+    let interrupted = false;
+    for (
+      let i = firstSpanEndingAfter(spans, startFrame);
+      i < spans.length && spans[i].start < endFrame;
+      i++
     ) {
-      const neighbor = spans[index + (entry ? -1 : 1)];
-      if (
-        entry
-          ? start > 0 && neighbor?.end !== start
-          : end < durationFrames && neighbor?.start !== end
-      ) {
-        yield { code: "fade-gap", transitionId: id };
-      }
-      if (entry) first.transitionIn = { type: "fade", duration };
-      else first.transitionOut = { type: "fade", duration };
-      overlaps =
-        (first.transitionIn?.duration ?? 0) + (first.transitionOut?.duration ?? 0) >
-        first.end - first.start;
-    } else {
-      // Beyond the trim, only a source-continuous split can expose a covered owner.
-      let ownerVisible = false;
-      let continuationVisible = false;
-      let continuations: Set<ResolvedPlacement> | undefined;
-      for (let i = index; i < spans.length && spans[i].start < end; i++) {
-        const visible = spans[i].placement;
-        if (visible === placement) {
-          ownerVisible = true;
-          break;
-        }
-        if (!continuationVisible && visible.trackIndex === placement.trackIndex) {
-          continuations ??= getFadeContinuations(placements, placement, entry, start, end);
-          continuationVisible = continuations.has(visible);
-        }
-      }
-      if (ownerVisible || continuationVisible) yield { code: "fade-interrupted", transitionId: id };
-      if (!ownerVisible) continue;
+      const span = spans[i];
+      if (span.placement !== placement && !pieces.has(span.placement)) continue;
+      if (span.start > cursor) interrupted = true;
+      cursor = span.end;
     }
-    // Even an interrupted fade claims its cut if its owner is visible.
-    const cut = entry ? start : end;
-    if (overlaps || claimedCuts.has(cut)) yield { code: "fade-overlap", transitionId: id };
+    if (cursor === startFrame) continue; // Fully covered.
+    if (interrupted || cursor < endFrame)
+      issues.push({ code: "fade-interrupted", transitionId: id });
+    // Even a partially visible fade still claims its cut.
+    if (claimedCuts.has(cut)) {
+      issues.push({ code: "fade-overlap", transitionId: id });
+    } else if (!interrupted && cursor >= endFrame) {
+      windows.push({ transition, cut, startFrame, endFrame });
+    }
     claimedCuts.add(cut);
   }
 }
@@ -119,7 +107,7 @@ function visibleAt(spans: readonly VisibleSpan[], frame: number) {
 }
 
 function sourceAt(placement: ResolvedPlacement, frame: number) {
-  return placement.sourceInFrame + frame - placement.sequenceStartFrame;
+  return placement.sourceInFrame + (frame - placement.sequenceStartFrame);
 }
 
 function isContinuous(
@@ -133,11 +121,13 @@ function isContinuous(
   for (let i = firstSpanEndingAfter(spans, start); i < spans.length && spans[i].start < end; i++) {
     const span = spans[i];
     if (!placement || span.start > cursor) return false;
-    // Report a source discontinuity only when both sides can be compared.
+    // A higher track masks the blend even when it shows the same source frame.
+    if (span.placement.trackIndex < placement.trackIndex) return false;
+    // Render locations can be shared or empty. A continuous split follows the same source.
     if (
       span.placement.sourceMappingKnown &&
       placement.sourceMappingKnown &&
-      (span.placement.s3Location !== placement.s3Location ||
+      (span.placement.sourceId !== placement.sourceId ||
         sourceAt(span.placement, cursor) !== sourceAt(placement, cursor))
     ) {
       return false;
@@ -304,36 +294,90 @@ export function hasTransitionAuthoringConflict(
   return hasPresentationTransitionConflict(sequence, clips, sources, frameRate, transitionId);
 }
 
-function* getDissolveIssues(
-  spans: readonly VisibleSpan[],
-  transitions: readonly ResolvedTransition[],
-  duration: number,
-): Generator<TransitionOutputIssue> {
+function collectDissolves(
+  { spans, transitions, durationFrames }: Layout,
+  windows: BlendWindow[],
+  issues: TransitionOutputIssue[],
+) {
   for (const transition of transitions) {
     if (transition.kind !== "dissolve") continue;
-    const details = resolveDissolve(spans, transitions, transition, duration);
-    if (!details.covered && details.startFrame < details.endFrame) {
-      const code = details.conflict
-        ? "dissolve-conflict"
-        : details.interrupted
-          ? "dissolve-interrupted"
-          : !details.incoming || !details.outgoing
-            ? "dissolve-gap"
-            : "unsupported-dissolve";
-      yield { code, transitionId: transition.id };
+    const details = resolveDissolve(spans, transitions, transition, durationFrames);
+    const { cut, startFrame, endFrame } = details;
+    if (details.covered || startFrame === endFrame) continue;
+    if (details.conflict) {
+      issues.push({ code: "dissolve-conflict", transitionId: transition.id });
+    } else if (details.interrupted) {
+      issues.push({ code: "dissolve-interrupted", transitionId: transition.id });
+    } else if (!details.incoming || !details.outgoing) {
+      issues.push({ code: "dissolve-gap", transitionId: transition.id });
+    } else {
+      windows.push({ transition, cut, startFrame, endFrame });
     }
   }
 }
 
-/** Attach fades to visible spans in place and collect output issues. */
-export function applyCutListTransitions({
-  placements,
-  spans,
-  transitions,
-  durationFrames,
-}: NonNullable<ReturnType<typeof resolveVisibleSequence>["layout"]>) {
-  return [
-    ...getDissolveIssues(spans, transitions, durationFrames),
-    ...applyVisibleFades(placements, spans, transitions, durationFrames),
-  ];
+type OutputSpan = VisibleSpan & { overlap?: number };
+
+/** Expand only the exported sections. The original spans locate output-level points. */
+export function resolveCutListSpans(layout: Layout): {
+  sections: OutputSpan[];
+  issues: TransitionOutputIssue[];
+} {
+  const issues: TransitionOutputIssue[] = [];
+  if (!layout.transitions.length) return { sections: layout.spans, issues };
+  const windows: BlendWindow[] = [];
+  collectDissolves(layout, windows, issues);
+  collectFades(layout, windows, issues);
+  const { spans } = layout;
+  const overlaps = new Map<number, BlendWindow>();
+  const joins = new Set<number>();
+  let previousEnd = 0;
+  for (const window of windows.sort((a, b) => a.cut - b.cut)) {
+    const { transition, cut, startFrame, endFrame } = window;
+    const { id: transitionId, kind, durationFrames } = transition;
+    if (startFrame < previousEnd) {
+      issues.push({ code: kind === "fade" ? "fade-overlap" : "dissolve-conflict", transitionId });
+      continue;
+    }
+    previousEnd = endFrame;
+    const outgoing = visibleAt(spans, cut - 1);
+    const incoming = visibleAt(spans, cut);
+    // Missing footage needs black/silence. Clipping the window would change the blend phase.
+    if (
+      !outgoing ||
+      !incoming ||
+      endFrame - startFrame !== durationFrames ||
+      sourceAt(outgoing, endFrame) > outgoing.knownSourceEnd ||
+      sourceAt(incoming, startFrame) < 0
+    ) {
+      issues.push({ code: kind === "fade" ? "fade-gap" : "unsupported-dissolve", transitionId });
+      continue;
+    }
+    overlaps.set(cut, window);
+    // A continuous split inside either side must not break the two sections being blended.
+    for (
+      let i = firstSpanEndingAfter(spans, startFrame);
+      i < spans.length && spans[i].end < endFrame;
+      i++
+    ) {
+      if (spans[i].end !== cut) joins.add(spans[i].end);
+    }
+  }
+
+  const sections: OutputSpan[] = [];
+  for (const { start, end, placement } of spans) {
+    const sectionEnd = overlaps.get(end)?.endFrame ?? end;
+    if (joins.has(start)) {
+      sections[sections.length - 1].end = sectionEnd;
+      continue;
+    }
+    const overlap = overlaps.get(start);
+    sections.push({
+      placement,
+      start: overlap?.startFrame ?? start,
+      end: sectionEnd,
+      overlap: overlap?.transition.durationFrames,
+    });
+  }
+  return { sections, issues };
 }

@@ -286,17 +286,21 @@ frame after the cut. Empty edges have no transition grips. Use the owning
 edge in **Placement Properties** to inspect a short or obscured transition.
 Hosts store transitions on placements as
 `transitionIn` on the leading edge or `transitionOut` on the trailing edge,
-with `{ id, kind, durationFrames }`. The same names in a compiled `CutList`
-refer to output transitions, which have `{ type, duration }` instead.
-Split keeps each transition's ID and duration at its original edge, even if that split
-makes it unrepresentable in the `CutList`.
-The compiler gives the upper active placement precedence and omits fully covered fades.
-If an authored fade crosses a visible cut or overlaps another visible fade on
-its placement, the editor keeps the edit and explains why the `CutList` is unavailable.
-For a dissolve, the timeline shows its centered
-window and Transition Properties shows the contributing footage
-beyond each placement trim. An active dissolve is retained and reported as a
-compilation issue; the published format cannot carry its timing and contributions.
+with `{ id, kind, durationFrames }`. Split keeps each transition's ID and
+duration at its original edge. For a dissolve, the timeline shows the window
+centered on the cut and **Transition Properties** shows the contributing
+footage beyond each placement trim.
+
+The `CutList` compiler resolves the uppermost visible placements and omits
+fully covered transitions. It exports a two-source fade or dissolve as a
+single `transitionIn: { type: "fade", duration }` on the incoming section.
+It extends the exported source ranges to cover the overlap, preserving
+placement trims, sequence duration, and output-level keyframe positions.
+Supply `sourceDurationFrames` when a transition needs footage beyond the
+known out point. If the compiler cannot establish that both sources cover
+the full window, or another visible cut interrupts it, the editor keeps the
+edit and reports why export is unavailable. See the
+[transition mapping](docs/sequence-editor-design.md#cutlist-boundary).
 
 Supply `frameThumbnails: [{ sourceFrame, url }]` on a source to show the same
 collection in clip pool hover previews and timeline strips. Use zero-based frames

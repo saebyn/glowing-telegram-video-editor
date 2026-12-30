@@ -8,6 +8,7 @@ import {
   roughCutStoryId,
   straightCutArgs,
 } from "../harness";
+import { harborToLighthouse } from "./expected";
 
 const incomingDissolveArgs = {
   ...straightCutArgs,
@@ -36,10 +37,8 @@ function incomingDissolveSequence(durationFrames: number): Sequence {
   };
 }
 
-const unsupportedDissolve = {
-  ok: false,
-  issues: [{ code: "unsupported-dissolve", transitionId: "incoming-dissolve" }],
-};
+const initialDissolve = harborToLighthouse({ harborEnd: 238, lighthouseStart: 498, duration: 7 });
+const resizedDissolve = harborToLighthouse({ harborEnd: 242, lighthouseStart: 494, duration: 15 });
 
 async function dragHandle(page: Page, handle: Locator, offsetX: number) {
   await handle.scrollIntoViewIfNeeded();
@@ -83,7 +82,7 @@ test("a dissolve drag previews a centered odd window and commits one undoable ed
   await expect(duration).toHaveValue("15");
   await expect.poll(emissions).toStrictEqual({
     sequences: [incomingDissolveSequence(15)],
-    cutListResults: [unsupportedDissolve],
+    cutListResults: [resizedDissolve],
   });
   await expect(indicator).toHaveAttribute("title", /^Dissolve: sequence frames \[113, 128\)/);
   await undo.click();
@@ -92,7 +91,7 @@ test("a dissolve drag previews a centered odd window and commits one undoable ed
   await expect(undo).toBeDisabled();
   expect(await emissions()).toStrictEqual({
     sequences: [incomingDissolveSequence(15), incomingDissolveSequence(7)],
-    cutListResults: [unsupportedDissolve, unsupportedDissolve],
+    cutListResults: [resizedDissolve, initialDissolve],
   });
 });
 
@@ -199,7 +198,7 @@ test("Transition Properties resolves an authored odd dissolve and can resize it 
   await inspector.getByRole("button", { name: "Apply", exact: true }).click();
   await expect.poll(emissions).toEqual({
     sequences: [incomingDissolveSequence(9)],
-    cutListResults: [unsupportedDissolve],
+    cutListResults: [harborToLighthouse({ harborEnd: 239, lighthouseStart: 497, duration: 9 })],
   });
   await expect(indicator).toHaveAttribute(
     "title",
@@ -218,9 +217,7 @@ test("Transition Properties resolves an authored odd dissolve and can resize it 
   await expect(
     inspector.getByText("Incoming extension: 497 inclusive – 501 exclusive"),
   ).toBeVisible();
-  await expect(
-    page.getByText("CutList unavailable: the format cannot represent a dissolve."),
-  ).toBeVisible();
+  await expect(page.getByText(/^CutList unavailable:/)).toHaveCount(0);
   expect(await lighthouse.boundingBox()).toMatchObject({ x: before.x, width: before.width });
 });
 

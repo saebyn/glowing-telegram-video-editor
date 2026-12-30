@@ -8,7 +8,7 @@ import type {
   VideoClip,
 } from "@/types";
 import { resolveOutputLevel } from "./outputLevel";
-import { applyCutListTransitions } from "./sequenceTransitions";
+import { resolveCutListSpans } from "./sequenceTransitions";
 import { resolveVisibleSequence } from "./visibleSequence";
 
 /** Compile fully covered edits at matching rates. */
@@ -55,16 +55,17 @@ function compileResolvedSequence({
   issues,
   layout,
 }: ReturnType<typeof resolveVisibleSequence>): CutListResult {
-  if (layout) {
+  const outputLayout = layout && resolveCutListSpans(layout);
+  if (layout && outputLayout) {
     for (const gap of layout.gaps) issues.push({ code: "sequence-gap", ...gap });
-    issues.push(...applyCutListTransitions(layout));
+    issues.push(...outputLayout.issues);
   }
   const [issue, ...otherIssues] = issues;
   if (issue) return { ok: false, issues: [issue, ...otherIssues] };
-  if (!layout?.spans.length) return { ok: false, issues: [{ code: "empty-sequence" }] };
+  if (!outputLayout?.sections.length) return { ok: false, issues: [{ code: "empty-sequence" }] };
 
   const inputMedia: CutList["inputMedia"] = [];
-  const output = layout.spans.map(({ start, end, placement, transitionIn, transitionOut }) => {
+  const output = outputLayout.sections.map(({ start, end, placement, overlap }) => {
     const { sourceInFrame, sequenceStartFrame } = placement;
     // Resolution reports any missing render reference before we construct the output.
     const s3Location = placement.s3Location!;
@@ -82,8 +83,7 @@ function compileResolvedSequence({
     return {
       mediaIndex,
       sectionIndex,
-      ...(transitionIn && { transitionIn }),
-      ...(transitionOut && { transitionOut }),
+      ...(overlap && { transitionIn: { type: "fade" as const, duration: overlap } }),
     };
   });
   const [first, ...rest] = output;

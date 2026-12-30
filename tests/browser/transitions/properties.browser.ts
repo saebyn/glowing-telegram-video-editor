@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 import {
-  compiled,
   noEdits,
   openWorkflow,
   recordEditorEmissions,
   roughCutStoryId,
   straightCutArgs,
 } from "../harness";
+import { harborToLighthouse } from "./expected";
 
 test("one Apply converts type and duration together, without replacing the transition or moving the cut", async ({
   page,
@@ -61,23 +61,7 @@ test("one Apply converts type and duration together, without replacing the trans
       },
     ],
   };
-  const fadeOutput = compiled({
-    version: "1.0.0",
-    inputMedia: [
-      {
-        s3Location: "s3://sequence-fixtures/harbor.mp4",
-        sections: [{ startFrame: 114, endFrame: 138 }],
-      },
-      {
-        s3Location: "s3://sequence-fixtures/lighthouse.mp4",
-        sections: [{ startFrame: 501, endFrame: 621 }],
-      },
-    ],
-    outputTrack: [
-      { mediaIndex: 0, sectionIndex: 0, transitionOut: { type: "fade", duration: 24 } },
-      { mediaIndex: 1, sectionIndex: 0 },
-    ],
-  });
+  const fadeOutput = harborToLighthouse({ harborEnd: 138, lighthouseStart: 477, duration: 24 });
   await expect.poll(emissions).toStrictEqual({ sequences: [faded], cutListResults: [fadeOutput] });
   await expect(fade).toHaveAttribute("aria-pressed", "true");
   await expect(inspector.getByText("Dissolve window:")).toHaveCount(0);
@@ -96,7 +80,7 @@ test("one Apply converts type and duration together, without replacing the trans
     sequences: [faded, dissolved],
     cutListResults: [
       fadeOutput,
-      { ok: false, issues: [{ code: "unsupported-dissolve", transitionId: "harbor-transition" }] },
+      harborToLighthouse({ harborEnd: 146, lighthouseStart: 494, duration: 15 }),
     ],
   });
   await expect(dissolve).toHaveAttribute("aria-pressed", "true");
@@ -154,23 +138,8 @@ test("Remove selects only the owner; Undo restores the same transition", async (
       },
     ],
   };
-  const output = compiled({
-    version: "1.0.0",
-    inputMedia: [
-      {
-        s3Location: "s3://sequence-fixtures/harbor.mp4",
-        sections: [{ startFrame: 114, endFrame: 234 }],
-      },
-      {
-        s3Location: "s3://sequence-fixtures/lighthouse.mp4",
-        sections: [{ startFrame: 501, endFrame: 621 }],
-      },
-    ],
-    outputTrack: [
-      { mediaIndex: 0, sectionIndex: 0, transitionIn: { type: "fade", duration: 16 } },
-      { mediaIndex: 1, sectionIndex: 0 },
-    ],
-  });
+  // Removing or restoring the dissolve leaves the opening fade with no previous source.
+  const output = { ok: false, issues: [{ code: "fade-gap", transitionId: "harbor-entry" }] };
   await expect.poll(emissions).toStrictEqual({
     sequences: [removed],
     cutListResults: [output],
@@ -184,9 +153,6 @@ test("Remove selects only the owner; Undo restores the same transition", async (
   Object.assign(restored.tracks[0].placements[0], { transitionOut: reveal });
   await expect.poll(emissions).toStrictEqual({
     sequences: [removed, restored],
-    cutListResults: [
-      output,
-      { ok: false, issues: [{ code: "unsupported-dissolve", transitionId: reveal.id }] },
-    ],
+    cutListResults: [output, output],
   });
 });

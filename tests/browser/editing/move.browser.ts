@@ -100,7 +100,7 @@ test("moving the last placement earlier shrinks the sequence but keeps its sourc
         inputMedia: [
           {
             s3Location: "s3://sequence-fixtures/harbor.mp4",
-            sections: [{ startFrame: 114, endFrame: 234 }],
+            sections: [{ startFrame: 114, endFrame: 264 }],
           },
           {
             s3Location: "s3://sequence-fixtures/lighthouse.mp4",

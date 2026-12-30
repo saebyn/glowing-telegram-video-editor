@@ -217,8 +217,7 @@ rows are not editor state or compiler input.
   which edge owns it. Use a linear picture blend and linear audio
   crossfade over the same window, with no curve controls.
   At the sequence boundary, use only the part of the window inside the
-  sequence without shortening or retiming the authored blend. Dissolve
-  authoring can ship before faithful `CutList` export is available.
+  sequence without shortening or retiming the authored blend.
   Separate audio effects, audio controls, and routing are follow-up work.
 - **Transition contributions:** A dissolve can use recorded
   material beyond either placement trim. Show these transition source
@@ -566,7 +565,7 @@ defines schema version `"1.0.0"`:
 | `inputMedia` | Media identified by the host's opaque render source reference (`s3Location`), with source-frame sections and exclusive out points |
 | `outputTrack` | A nonempty ordered list of references into those sections, with optional `fade` or `cut` transitions at section edges |
 | `overlayTracks` | Media-section references with an explicit start frame, `alpha` or `colorkey` type, and optional X/Y position |
-| `audioMixing` | Optional channel routing and volume keyframes; no controls planned in the first slice |
+| `audioMixing` | Optional channel routing and volume keyframes in sequence frames |
 
 The main output track has no explicit placement starts or general track stack,
 so `CutList` is a compiled result, not the editable sequence. The current
@@ -576,35 +575,35 @@ Preview behavior. At matching frame rates, if lower placement A covers
 sequence `[0, 100)` using source
 `[100, 200)`, and upper placement B covers sequence `[40, 60)` using source
 `[500, 520)`, emit A `[100, 140)`, B `[500, 520)`, then A `[160, 200)`.
-Express authored entry and reveal fades using `transitionIn` and
-`transitionOut`, respectively, on the corresponding output section edges
-when the schema can carry them. Final export stops at the emitted `CutList`:
-verify section order, source-frame ranges, and transition fields and durations.
-Downstream renderer behavior and rendered-media verification are outside this
-project's scope.
 
-The compiler ends output at the latest exclusive placement end. It requires
-matching source and project rates; it does not round mixed-rate cuts.
-Intersecting entry and reveal regions within a placement, uncovered leading or
-internal gaps, and empty sequences produce no `CutList`.
-The transition model's black fallback is a desired output behavior, not a
-capability of the current compiler. If the format cannot represent an
-active dissolve, keep the authored edit, report export as unavailable,
-and report an issue instead of approximating. See the
-[CutList change requests](cutlist-change-requests.md) for format needs to
-verify and discuss with downstream maintainers.
+Resolve the outgoing and incoming sections in flattened order. Omit fully
+covered transitions from the output and keep them in the sequence. For a
+visible transition of `D` frames, extend the exported source ranges to cover
+the entire blend window and emit one `transitionIn: { type: "fade", duration: D }`
+on the incoming section, regardless of which placement owns the transition.
 
-Resolve fade neighbors while flattening the authored tracks into the existing
-ordered `outputTrack`; do not copy the authored tracks to the `CutList`.
-For a reveal fade, emit the outgoing section with `transitionOut`,
-then the section from the uppermost placement active at the outgoing
-placement's exclusive end. In the A → B → A example, B's `transitionOut`
-is followed by the resumed section of A, which starts at source frame 160
-at sequence frame 60. Entry fades use the preceding section in flattened
-order. Empty tracks do not affect this ordering. The compiler omits a
-fully covered fade without removing it from the sequence. A partially
-visible fade can still block compilation, even if its
-anchoring edge is covered.
+| Authored transition | Add to outgoing source out | Subtract from incoming source in |
+| --- | ---: | ---: |
+| Entry fade | `D` | `0` |
+| Reveal fade | `0` | `D` |
+| Dissolve | `ceil(D / 2)` | `floor(D / 2)` |
+
+In the A → B → A example, a 10-frame reveal fade at B's end resumes A
+at source frame 150. The overlap runs over sequence frames
+`[50, 60)`, so A still reaches source frame 160 at sequence frame 60.
+The sum of section lengths minus all overlaps equals the latest exclusive
+placement end. Keep authored trims, visible spans, and output-level keyframes
+in their original positions.
+
+Compilation requires matching source and project rates, a nonempty sequence
+without gaps, and enough known footage on both sides of each transition.
+If `sourceDurationFrames` is absent, the later of the clip and placement
+out points bounds the known footage. Report an issue and keep the edit if
+the blend needs black or silence, overlaps another transition, crosses an
+intervening visible cut, or runs past a sequence boundary. See the
+[CutList change requests](cutlist-change-requests.md) for remaining cases.
+Verification ends at the emitted `CutList`, including section ranges,
+transition durations, and effective sequence length.
 
 Compilation collects independent issues, including the inclusive start and
 exclusive end of each sequence gap and IDs for affected placements or
